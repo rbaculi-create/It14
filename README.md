@@ -27,10 +27,68 @@ npm run build
 ```
 
 Seed accounts are optional. Set both `SUPERADMIN_USERNAME` and `SUPERADMIN_PASSWORD`
-to provision the superadmin, or set both `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`
-to provision an admin account; the employee equivalent is `SEED_EMPLOYEE_EMAIL` and
-`SEED_EMPLOYEE_PASSWORD`. Then run `php artisan db:seed`. Use strong, unique values and
-never commit `.env` or default credentials.
+to provision the superadmin. Role accounts can be provisioned with:
+
+- `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`
+- `SEED_HR_EMAIL` and `SEED_HR_PASSWORD`
+- `SEED_IT_EMAIL` and `SEED_IT_PASSWORD`
+- `SEED_FINANCE_EMAIL` and `SEED_FINANCE_PASSWORD`
+- `SEED_EMPLOYEE_EMAIL` and `SEED_EMPLOYEE_PASSWORD`
+
+Each optional pair must contain both values and passwords must be at least 8 characters.
+Then run `php artisan migrate --seed`. The seeders also add the default departments,
+positions, deductions, and government contribution brackets. Use strong, unique values
+and never commit `.env` or default credentials.
+
+Public self-registration is disabled. User accounts must be created by an authorized
+administrator or through the configured seed accounts.
+
+For production, set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL` to the deployed
+HTTPS URL, and configure the MySQL/MariaDB credentials in `.env`. Configure a real SMTP
+provider, queue worker, and cache/session backend instead of using logging, database,
+or local development defaults.
+
+Employees can submit allowance reimbursement claims with a required JPG, PNG, or PDF
+receipt (up to 5 MB). Claims go to an HR administrator first and then to a finance
+administrator for the final decision. Receipts are stored on Laravel's private local
+disk and downloaded only by the employee who filed the claim or authorized administrators.
+There is no per-claim amount cap configured.
+
+Employee profiles can also store a monthly allowance amount. This profile amount is separate
+from reimbursement claims and is not currently included in payroll calculations.
+
+Employees can also request interest-free loans or cash advances. HR reviews each request,
+then Finance approves the repayment term and separately records when funds are disbursed.
+Repayments start after disbursement, are deducted in semi-monthly payroll periods, and
+count as paid only when Finance approves payroll. Multiple active loans are allowed, and
+payroll periods cannot overlap or create another loan deduction while a prior loan
+repayment is awaiting payroll approval.
+
+## Biometric attendance and appeals
+
+HR can import biometric attendance exports from the Attendance page as CSV or Excel
+`.xlsx` files. Use the downloadable template with one row per employee per day and the
+columns `employee_number`, `date`, `time_in`, and `time_out`. Dates use `YYYY-MM-DD`;
+times use `HH:MM` or `HH:MM:SS`. Blank punch times are allowed. Imports are limited to
+5,000 rows and 10 MB. Existing employee/date records are updated unless they have an
+appeal, in which case the import is rejected to preserve the review.
+
+For weekends, put `DAYOFF` in both punch columns to record a `Day Off` status; these rows
+do not count as present or absent. On weekdays, rows with both punches blank are recorded
+as `Absent`, while a row with one punch remains `Present` and may be appealed for correction.
+
+Employees can view imported attendance and submit an appeal for a discrepancy. HR reviews
+the appeal, records a response, and may approve corrected punch times; approved corrections
+update the attendance record and its payroll metrics. Late, undertime, and overtime metrics
+use the application's existing 08:00 clock-in and 16:00 clock-out targets. Employee-side
+manual clock-in and clock-out are disabled.
+
+Managers can view attendance only for employees assigned to them. They may submit an appeal
+for an assigned employee after confirming the employee asked them to file it. The system
+records the submitting manager and when that confirmation was made; HR reviews the appeal.
+
+Excel `.xlsx` support requires PHP's `zip` and `gd` extensions to be enabled in the
+runtime used by both Artisan and the web server.
 
 ## About Laravel
 

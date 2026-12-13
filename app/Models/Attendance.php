@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Attendance extends Model
 {
     protected $table = 'attendance';
+
     protected $primaryKey = 'attendance_id';
 
     protected $fillable = [
@@ -25,5 +26,10 @@ class Attendance extends Model
     public function employee()
     {
         return $this->belongsTo(Employee::class, 'employee_id', 'employee_id');
+    }
+
+    public function appeals()
+    {
+        return $this->hasMany(AttendanceAppeal::class, 'attendance_id', 'attendance_id');
     }
 }

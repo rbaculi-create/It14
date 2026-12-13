@@ -220,7 +220,7 @@
     </table>
 
     {{-- ══ GOVERNMENT CONTRIBUTIONS ══ --}}
-    <div class="sec-hdr" style="width:535pt; margin-bottom:0;">Government Contributions &amp; Mandatory Deductions</div>
+    <div class="sec-hdr" style="width:535pt; margin-bottom:0;">Government Contributions &amp; Payroll Deductions</div>
     <table class="dt" style="width:535pt; margin-bottom:10pt;">
         <thead>
             <tr>
@@ -268,6 +268,12 @@
                     ($breakdown['philhealth']['total'] ?? 0) +
                     ($breakdown['pagibig']['total'] ?? 0) +
                     ($breakdown['tax']['employee_share'] ?? 0), 2) }}</td>
+            </tr>
+            <tr>
+                <td>Loan / Cash Advance</td>
+                <td class="r red">&#8369;{{ number_format($payroll->deductions->where('deduction_id', 5)->sum('deduction_amount'), 2) }}</td>
+                <td class="r">&mdash;</td>
+                <td class="r red">&#8369;{{ number_format($payroll->deductions->where('deduction_id', 5)->sum('deduction_amount'), 2) }}</td>
             </tr>
         </tbody>
     </table>

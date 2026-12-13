@@ -8,7 +8,11 @@ use App\Models\Employee;
 use App\Models\Attendance;
 use App\Models\Payroll;
 use App\Models\Payroll_Deduction as PayrollDeduction;
+use App\Models\EmployeeLoan;
+use App\Models\LoanRepayment;
 use App\Services\PayrollService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class PayrollController extends Controller
 {
@@ -49,106 +53,148 @@ class PayrollController extends Controller
     // Fixed: added PayrollService injection in the method signature
     public function runForEmployee(Employee $employee, $from, $to, PayrollService $payrollService)
     {
-        // 1. Fetch attendances within the pay period
-        $attendances = Attendance::where('employee_id', $employee->employee_id)
-            ->whereBetween('date', [$from, $to])
-            ->get();
+        Validator::make(
+            ['from' => $from, 'to' => $to],
+            [
+                'from' => ['required', 'date_format:Y-m-d'],
+                'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+            ]
+        )->validate();
 
-        // 2. Calculate attendance metrics using case-insensitive, trimmed comparison
-        $daysWorked = $attendances->filter(function ($att) {
-            return strtolower(trim($att->status)) === 'present';
-        })->count();
+        return DB::transaction(function () use ($employee, $from, $to, $payrollService) {
+            $employee = Employee::whereKey($employee->getKey())->lockForUpdate()->firstOrFail();
 
-        $absentDays = $attendances->filter(function ($att) {
-            return strtolower(trim($att->status)) === 'absent';
-        })->count();
+            $overlappingPayrollExists = Payroll::where('employee_id', $employee->employee_id)
+                ->whereDate('payroll_period_start', '<=', $to)
+                ->whereDate('payroll_period_end', '>=', $from)
+                ->exists();
 
-        $totalLateMinutes      = $attendances->sum('late_minutes');
-        $totalUndertimeMinutes = $attendances->sum('undertime_minutes');
+            abort_unless(!$overlappingPayrollExists, 409, 'Payroll already exists for an overlapping period.');
 
-        // 3. Compute earnings
-        $dailyRate   = $employee->daily_rate;
-        $basicSalary = $dailyRate * $daysWorked;
-        $hourlyRate  = $dailyRate / 8;
-        $minuteRate  = $hourlyRate / 60;
+            $hasActiveLoans = EmployeeLoan::where('employee_id', $employee->employee_id)
+                ->where('status', 'active')
+                ->exists();
 
-        // 4. Compute attendance-based deductions
-        $absenceDeduction   = $dailyRate * $absentDays;
-        $lateDeduction      = $minuteRate * $totalLateMinutes;
-        $undertimeDeduction = $minuteRate * $totalUndertimeMinutes;
+            if ($hasActiveLoans) {
+                $periodStart = \Carbon\Carbon::createFromFormat('Y-m-d', $from);
+                $periodEnd = \Carbon\Carbon::createFromFormat('Y-m-d', $to);
+                $sameMonth = $periodStart->isSameMonth($periodEnd);
+                $isFirstHalf = $sameMonth && $periodStart->day === 1 && $periodEnd->day === 15;
+                $isSecondHalf = $sameMonth && $periodStart->day === 16 && $periodEnd->isLastOfMonth();
 
-        // 5. Compute government contributions dynamically from database brackets
-        $monthlySalary = $employee->salary_rate ?? ($employee->position->basic_salary ?? 0);
-        $breakdown     = $payrollService->compute($employee, $monthlySalary);
+                abort_unless($isFirstHalf || $isSecondHalf, 422, 'Loan installments require a semi-monthly payroll period (1–15 or 16–month end).');
+            }
 
-        $sss       = $breakdown['sss']['employee_share'] ?? 0;
-        $philhealth = $breakdown['philhealth']['employee_share'] ?? 0;
-        $pagibig   = $breakdown['pagibig']['employee_share'] ?? 0;
-        $tax       = $breakdown['tax']['employee_share'] ?? 0;
+            $hasUnapprovedLoanRepayment = LoanRepayment::whereHas('loan', function ($query) use ($employee) {
+                $query->where('employee_id', $employee->employee_id);
+            })->where('status', 'pending')->exists();
 
-        // 6. Total deductions & net pay
-        $totalDeductions =
-            $absenceDeduction +
-            $lateDeduction +
-            $undertimeDeduction +
-            $sss +
-            $philhealth +
-            $pagibig +
-            $tax;
+            abort_unless(!$hasUnapprovedLoanRepayment, 409, 'Approve the previous payroll before creating another loan repayment.');
 
-        $grossPay = $basicSalary;
-        $netPay   = $grossPay - $totalDeductions;
+            $attendances = Attendance::where('employee_id', $employee->employee_id)
+                ->whereBetween('date', [$from, $to])
+                ->get();
 
-        // 7. Save payroll record — corrected: single employee_id using the correct PK, no phantom columns
-        $payroll = Payroll::create([
-            'employee_id'          => $employee->employee_id,
-            'payroll_period_start' => $from,
-            'payroll_period_end'   => $to,
-            'payroll_date'         => now(),
-            'basic_salary'         => $basicSalary,
-            'overtime_pay'         => 0,
-            'gross_pay'            => $grossPay,
-            'total_deductions'     => $totalDeductions,
-            'net_pay'              => $netPay,
-        ]);
+            $daysWorked = $attendances->filter(fn ($attendance) =>
+                strtolower(trim($attendance->status ?? '')) === 'present'
+            )->count();
+            $absentDays = $attendances->filter(fn ($attendance) =>
+                strtolower(trim($attendance->status ?? '')) === 'absent'
+            )->count();
 
-        // 8. Ensure deduction types exist, then save each deduction line item
-        \App\Models\Deduction::firstOrCreate(['deduction_id' => 1], ['deduction_name' => 'SSS']);
-        \App\Models\Deduction::firstOrCreate(['deduction_id' => 2], ['deduction_name' => 'PhilHealth']);
-        \App\Models\Deduction::firstOrCreate(['deduction_id' => 3], ['deduction_name' => 'Pag-IBIG']);
-        \App\Models\Deduction::firstOrCreate(['deduction_id' => 4], ['deduction_name' => 'Tax']);
+            $totalLateMinutes = $attendances->sum('late_minutes');
+            $totalUndertimeMinutes = $attendances->sum('undertime_minutes');
+            $dailyRate = $employee->daily_rate;
+            $basicSalary = $dailyRate * $daysWorked;
+            $minuteRate = ($dailyRate / 8) / 60;
+            $absenceDeduction = $dailyRate * $absentDays;
+            $lateDeduction = $minuteRate * $totalLateMinutes;
+            $undertimeDeduction = $minuteRate * $totalUndertimeMinutes;
 
-        PayrollDeduction::create([
-            'payroll_id'       => $payroll->payroll_id,
-            'deduction_id'     => 1,
-            'deduction_amount' => $sss,
-        ]);
+            $monthlySalary = $employee->salary_rate ?? ($employee->position->basic_salary ?? 0);
+            $breakdown = $payrollService->compute($employee, $monthlySalary);
+            $sss = $breakdown['sss']['employee_share'] ?? 0;
+            $philhealth = $breakdown['philhealth']['employee_share'] ?? 0;
+            $pagibig = $breakdown['pagibig']['employee_share'] ?? 0;
+            $tax = $breakdown['tax']['employee_share'] ?? 0;
 
-        PayrollDeduction::create([
-            'payroll_id'       => $payroll->payroll_id,
-            'deduction_id'     => 2,
-            'deduction_amount' => $philhealth,
-        ]);
+            $loanRepayments = [];
+            $loanDeduction = 0.0;
+            $activeLoans = EmployeeLoan::where('employee_id', $employee->employee_id)
+                ->where('status', 'active')
+                ->lockForUpdate()
+                ->get();
 
-        PayrollDeduction::create([
-            'payroll_id'       => $payroll->payroll_id,
-            'deduction_id'     => 3,
-            'deduction_amount' => $pagibig,
-        ]);
+            foreach ($activeLoans as $loan) {
+                $amount = $loan->nextInstallmentAmount();
+                if ($amount > 0) {
+                    $loanRepayments[] = ['loan' => $loan, 'amount' => $amount];
+                    $loanDeduction += $amount;
+                }
+            }
 
-        // Fixed: tax deduction was never saved before — now it is
-        PayrollDeduction::create([
-            'payroll_id'       => $payroll->payroll_id,
-            'deduction_id'     => 4,
-            'deduction_amount' => $tax,
-        ]);
+            $totalDeductions =
+                $absenceDeduction +
+                $lateDeduction +
+                $undertimeDeduction +
+                $sss +
+                $philhealth +
+                $pagibig +
+                $tax +
+                $loanDeduction;
 
-        // 9. Return payslip view — single return, removed the unreachable second return
-        return view('user.payslip.payslip', [
-            'employee'  => $employee,
-            'payroll'   => $payroll,
-            'breakdown' => $breakdown,
-        ]);
+            $grossPay = $basicSalary;
+            $netPay = $grossPay - $totalDeductions;
+
+            $payroll = Payroll::create([
+                'employee_id' => $employee->employee_id,
+                'payroll_period_start' => $from,
+                'payroll_period_end' => $to,
+                'payroll_date' => now(),
+                'basic_salary' => $basicSalary,
+                'overtime_pay' => 0,
+                'gross_pay' => $grossPay,
+                'total_deductions' => $totalDeductions,
+                'net_pay' => $netPay,
+            ]);
+
+            \App\Models\Deduction::firstOrCreate(['deduction_id' => 1], ['deduction_name' => 'SSS']);
+            \App\Models\Deduction::firstOrCreate(['deduction_id' => 2], ['deduction_name' => 'PhilHealth']);
+            \App\Models\Deduction::firstOrCreate(['deduction_id' => 3], ['deduction_name' => 'Pag-IBIG']);
+            \App\Models\Deduction::firstOrCreate(['deduction_id' => 4], ['deduction_name' => 'Tax']);
+            \App\Models\Deduction::firstOrCreate(['deduction_id' => 5], ['deduction_name' => 'Loan/Cash Advance']);
+
+            foreach ([1 => $sss, 2 => $philhealth, 3 => $pagibig, 4 => $tax] as $deductionId => $amount) {
+                PayrollDeduction::create([
+                    'payroll_id' => $payroll->payroll_id,
+                    'deduction_id' => $deductionId,
+                    'deduction_amount' => $amount,
+                ]);
+            }
+
+            if ($loanDeduction > 0) {
+                PayrollDeduction::create([
+                    'payroll_id' => $payroll->payroll_id,
+                    'deduction_id' => 5,
+                    'deduction_amount' => $loanDeduction,
+                ]);
+            }
+
+            foreach ($loanRepayments as $repayment) {
+                LoanRepayment::create([
+                    'employee_loan_id' => $repayment['loan']->id,
+                    'payroll_id' => $payroll->payroll_id,
+                    'amount' => $repayment['amount'],
+                    'status' => 'pending',
+                ]);
+            }
+
+            return view('user.payslip.payslip', [
+                'employee' => $employee,
+                'payroll' => $payroll->load('deductions'),
+                'breakdown' => $breakdown,
+            ]);
+        });
     }
 
     // ─────────────────────────────────────────────
@@ -291,7 +337,23 @@ class PayrollController extends Controller
 
     public function approve(Payroll $payroll)
     {
-        $payroll->update(['status' => 'approved']);
+        DB::transaction(function () use ($payroll) {
+            $lockedPayroll = Payroll::whereKey($payroll->getKey())->lockForUpdate()->firstOrFail();
+            abort_unless(in_array($lockedPayroll->status, ['pending', 'flagged'], true), 409, 'This payroll cannot be approved from its current status.');
+
+            $lockedPayroll->update(['status' => 'approved']);
+
+            $repayments = $lockedPayroll->loanRepayments()->where('status', 'pending')->get();
+            foreach ($repayments as $repayment) {
+                $repayment->update(['status' => 'paid']);
+                $loan = $repayment->loan;
+
+                if ($loan && $loan->paidAmount() >= (float) $loan->requested_amount - 0.01) {
+                    $loan->update(['status' => 'paid']);
+                }
+            }
+        });
+
         return back()->with('success', 'Payroll run approved successfully.');
     }
 

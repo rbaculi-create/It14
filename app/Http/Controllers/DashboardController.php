@@ -17,7 +17,7 @@ class DashboardController extends Controller
     {
         $totalEmployees = Employee::count();
         $payrollsProcessed = Payroll::count();
-        $pendingApprovals = Leave_Request::where('status', 'Pending')->count();
+        $pendingApprovals = Leave_Request::where('status', 'pending')->count();
         $totalDepartments = Department::count();
 
         // Get recent leave requests for the activity feed
@@ -64,12 +64,6 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
         $employee = $user->employee;
-        $todayAttendance = null;
-        if ($employee) {
-            $todayAttendance = Attendance::where('employee_id', $employee->employee_id)
-                ->where('date', Carbon::now()->toDateString())
-                ->first();
-        }
 
         // Default deduction values
         $deductionData = [
@@ -174,8 +168,7 @@ class DashboardController extends Controller
             'financialData',
             'latestPayrollAmount',
             'ytdPayroll',
-            'payrolls',
-            'todayAttendance'
+            'payrolls'
         ));
     }
 
@@ -254,7 +247,7 @@ class DashboardController extends Controller
             $q->whereYear('payroll_date', $currentYear);
         })->sum('deduction_amount');
 
-        $pendingClaims = Leave_Request::where('status', 'Pending')->count();
+        $pendingClaims = Leave_Request::where('status', 'pending')->count();
         $flaggedDiscrepancies = Payroll::where('status', 'flagged')->count();
 
         $deadline = Carbon::now()->day(20);

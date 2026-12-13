@@ -101,7 +101,7 @@
             </form>
 
             <div class="footer-text">
-                Don't have an account? <a href="{{ route('register') }}" class="footer-link">Create account</a>
+                Accounts are created by authorized administrators.
             </div>
         </div>
     </div>

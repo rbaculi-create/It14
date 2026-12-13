@@ -502,6 +502,7 @@
                                 'it_admin'      => ['label' => 'IT Admin',      'icon' => 'monitor',       'bg' => 'background:linear-gradient(135deg,#8b5cf6,#a855f7)'],
                                 'hr_admin'      => ['label' => 'HR Admin',      'icon' => 'users',         'bg' => 'background:linear-gradient(135deg,#06b6d4,#0ea5e9)'],
                                 'finance_admin' => ['label' => 'Finance Admin', 'icon' => 'landmark',      'bg' => 'background:linear-gradient(135deg,#f59e0b,#f97316)'],
+                                'manager'       => ['label' => 'Manager',       'icon' => 'users',         'bg' => 'background:linear-gradient(135deg,#14b8a6,#0d9488)'],
                                 'employee'      => ['label' => 'Employee',      'icon' => 'user',          'bg' => 'background:linear-gradient(135deg,#10b981,#059669)'],
                             ];
                             $selectedRole = old('role', $user->role ?? '');
@@ -720,6 +721,14 @@
         const selectedRole = document.querySelector('input[name="role"]:checked');
         const originalRole = '{{ $user->role }}';
         if (selectedRole && selectedRole.value !== originalRole) {
+            const managerInvolved = originalRole === 'manager' || selectedRole.value === 'manager';
+            if (managerInvolved) {
+                const msg = selectedRole.value === 'manager'
+                    ? 'Changing to Manager grants access to assigned employees’ attendance and appeal submission. Continue?'
+                    : 'Changing from Manager removes access to assigned employees’ attendance and appeal submission. Continue?';
+                if (!confirm(msg)) { e.preventDefault(); }
+                return;
+            }
             const isAdminRoles = ['admin', 'it_admin', 'hr_admin', 'finance_admin'];
             const fromAdmin = isAdminRoles.includes(originalRole);
             const toAdmin   = isAdminRoles.includes(selectedRole.value);

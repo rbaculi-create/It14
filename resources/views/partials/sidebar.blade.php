@@ -86,12 +86,30 @@
                 <i data-lucide="calendar" class="h-5 w-5"></i>
                 <span class="sidebar-text">Attendance</span>
             </a>
+            <a href="{{ route('attendance.appeals.index') }}"
+                class="sidebar-link {{ request()->routeIs('attendance.appeals.*') ? 'sidebar-link-active' : '' }}">
+                <i data-lucide="message-square-warning" class="h-5 w-5"></i>
+                <span class="sidebar-text">Attendance Appeals</span>
+            </a>
 
             <a href="{{ route('approval_workflow.index') }}"
                 class="sidebar-link {{ request()->routeIs('approval_workflow.index') ? 'sidebar-link-active' : '' }}">
                 <i data-lucide="git-pull-request" class="h-5 w-5"></i>
                 <span class="sidebar-text">Leave Requests</span>
             </a>
+
+            @if(Auth::user()->role === 'hr_admin')
+                <a href="{{ route('allowance_claims.hr.index') }}"
+                    class="sidebar-link {{ request()->routeIs('allowance_claims.hr.*') ? 'sidebar-link-active' : '' }}">
+                    <i data-lucide="receipt" class="h-5 w-5"></i>
+                    <span class="sidebar-text">Allowance Claim Review</span>
+                </a>
+                <a href="{{ route('loans.hr.index') }}"
+                    class="sidebar-link {{ request()->routeIs('loans.hr.*') ? 'sidebar-link-active' : '' }}">
+                    <i data-lucide="hand-coins" class="h-5 w-5"></i>
+                    <span class="sidebar-text">Loan Request Review</span>
+                </a>
+            @endif
 
             <a href="{{ route('reports.index') }}"
                 class="sidebar-link {{ request()->routeIs('reports.*') ? 'sidebar-link-active' : '' }}">
@@ -203,6 +221,12 @@
             </div>
 
 
+        @elseif (Auth::user()->role === 'manager')
+            <a href="{{ route('manager.attendance.index') }}"
+                class="sidebar-link {{ request()->routeIs('manager.attendance.*') ? 'sidebar-link-active' : '' }}">
+                <i data-lucide="users" class="h-5 w-5"></i>
+                <span class="sidebar-text">Team Attendance</span>
+            </a>
         @elseif (Auth::user()->role === 'finance_admin')
             <a href="{{ route('finance_admin.dashboard') }}"
                 class="sidebar-link {{ request()->routeIs('finance_admin.dashboard') ? 'sidebar-link-active' : '' }}">
@@ -270,6 +294,12 @@
                         style="padding-top: 0.5rem; padding-bottom: 0.5rem;">
                         <i data-lucide="credit-card" class="h-4 w-4"></i>
                         <span class="sidebar-text" style="margin-left: 0.875rem;">Loan Deductions</span>
+                    </a>
+                    <a href="{{ route('finance_admin.loans.index') }}"
+                        class="sidebar-link {{ request()->routeIs('finance_admin.loans.*') ? 'sidebar-link-active' : '' }}"
+                        style="padding-top: 0.5rem; padding-bottom: 0.5rem;">
+                        <i data-lucide="hand-coins" class="h-4 w-4"></i>
+                        <span class="sidebar-text" style="margin-left: 0.875rem;">Loan Requests & Balances</span>
                     </a>
                     <a href="{{ route('finance_admin.deductions.other') }}"
                         class="sidebar-link {{ request()->routeIs('finance_admin.deductions.other') ? 'sidebar-link-active' : '' }}"
@@ -368,6 +398,18 @@
                 class="sidebar-link {{ request()->routeIs('user.my_requests') || request()->routeIs('user.leave_form') ? 'sidebar-link-active' : '' }}">
                 <i data-lucide="git-pull-request" class="h-5 w-5"></i>
                 <span class="sidebar-text">My Requests</span>
+            </a>
+
+            <a href="{{ route('user.allowance_claims.index') }}"
+                class="sidebar-link {{ request()->routeIs('user.allowance_claims.*') ? 'sidebar-link-active' : '' }}">
+                <i data-lucide="receipt" class="h-5 w-5"></i>
+                <span class="sidebar-text">Allowance Claims</span>
+            </a>
+
+            <a href="{{ route('user.loans.index') }}"
+                class="sidebar-link {{ request()->routeIs('user.loans.*') ? 'sidebar-link-active' : '' }}">
+                <i data-lucide="hand-coins" class="h-5 w-5"></i>
+                <span class="sidebar-text">Loans & Cash Advances</span>
             </a>
         @endif
     </div>
@@ -500,7 +542,7 @@
             const deductionsSubmenu = document.getElementById('deductions-submenu');
             const deductionsChevron = document.getElementById('deductions-chevron');
             if (deductionsSubmenu && deductionsChevron) {
-                const deductionsActive = {{ request()->routeIs('finance_admin.deductions.*') ? 'true' : 'false' }};
+                const deductionsActive = {{ request()->routeIs('finance_admin.deductions.*') || request()->routeIs('finance_admin.loans.*') ? 'true' : 'false' }};
                 const deductionsSavedOpen = localStorage.getItem('deductionsMenuOpen') === 'true';
 
                 if (deductionsActive || deductionsSavedOpen) {

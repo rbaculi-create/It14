@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
-    private const ROLES = ['admin', 'it_admin', 'hr_admin', 'finance_admin', 'employee'];
+    private const ROLES = ['admin', 'it_admin', 'hr_admin', 'finance_admin', 'manager', 'employee'];
 
     public function index(Request $request)
     {

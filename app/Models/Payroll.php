@@ -42,6 +42,11 @@ class Payroll extends Model
         return $this->hasMany(Payroll_Deduction::class, 'payroll_id', 'payroll_id');
     }
 
+    public function loanRepayments()
+    {
+        return $this->hasMany(LoanRepayment::class, 'payroll_id', 'payroll_id');
+    }
+
     public function getSssAttribute()
     {
         if ($this->relationLoaded('deductions')) {

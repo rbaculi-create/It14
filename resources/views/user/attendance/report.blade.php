@@ -1,6 +1,6 @@
 @extends('layouts.master')
 
-@section('title', 'Attendance Summary Report - VIA Architects Associates')
+@section('title', 'My Attendance - VIA Architects Associates')
 
 @section('styles')
     <link rel="stylesheet" href="{{ asset('css/user/style.css') }}">
@@ -48,9 +48,20 @@
 
         <div class="content-header">
             <div>
-                <h2 class="header-title">Attendance Summary Report</h2>
+                <h2 class="header-title">My Attendance</h2>
             </div>
         </div>
+
+        @if(session('success'))
+            <div role="status" class="report-card" style="margin-bottom: 1rem;">{{ session('success') }}</div>
+        @endif
+        @if($errors->any())
+            <div role="alert" class="report-card" style="margin-bottom: 1rem;">
+                @foreach($errors->all() as $error)
+                    <div>{{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
 
         @if(isset($error))
             <div style="background-color: #f8d7da; color: #721c24; padding: 15px; border-radius: 5px; margin-bottom: 20px; border: 1px solid #f5c6cb;">
@@ -239,6 +250,62 @@
             @endif
 
         </div>
+
+        @isset($attendances)
+            <div class="report-card" style="margin-top: 1.5rem;">
+                <h3>Attendance Records & Appeals</h3>
+                <p>Review the times imported by HR. If a record is incorrect, submit an appeal for HR review.</p>
+                <div class="results-table-container">
+                    <table class="results-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th>Clock In</th>
+                                <th>Clock Out</th>
+                                <th>Hours</th>
+                                <th>Appeal / HR response</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($attendances as $att)
+                                @php($latestAppeal = $att->appeals->sortByDesc('created_at')->first())
+                                <tr>
+                                    <td>{{ \Carbon\Carbon::parse($att->date)->format('M d, Y') }}</td>
+                                    <td>{{ $att->status }}</td>
+                                    <td>{{ $att->time_in ?? '—' }}</td>
+                                    <td>{{ $att->time_out ?? '—' }}</td>
+                                    <td>{{ number_format($att->total_hours ?? 0, 2) }}</td>
+                                    <td>
+                                        @if($latestAppeal)
+                                            <strong>{{ ucfirst($latestAppeal->status) }}</strong>
+                                            @if($latestAppeal->resolution_notes)
+                                                <div>{{ $latestAppeal->resolution_notes }}</div>
+                                            @endif
+                                        @else
+                                            <strong>No appeal submitted</strong>
+                                        @endif
+
+                                        @if(!$latestAppeal || $latestAppeal->status !== 'pending')
+                                            <form action="{{ route('user.attendance.appeals.store', $att) }}" method="POST" style="margin-top: 0.75rem;">
+                                                @csrf
+                                                <label for="appeal-reason-{{ $att->attendance_id }}">Explain the discrepancy</label>
+                                                <textarea id="appeal-reason-{{ $att->attendance_id }}" name="reason" rows="3" maxlength="3000" required></textarea>
+                                                <button type="submit" class="btn-generate">Submit appeal</button>
+                                            </form>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6">No attendance records are available yet.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endisset
     </div>
 @endsection
 

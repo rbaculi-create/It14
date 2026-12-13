@@ -116,7 +116,12 @@
                         </div>
                         <div class="profile-info">
                             <p class="profile-name">{{ Auth::user()->name }}</p>
-                            <p class="profile-role">{{ Auth::user()->role === 'admin' ? 'Administrator' : 'Employee' }}
+                            <p class="profile-role">{{ match (Auth::user()->role) {
+                                'admin' => 'Administrator',
+                                'hr_admin' => 'HR Administrator',
+                                'manager' => 'Manager',
+                                default => 'Employee',
+                            } }}
                             </p>
                         </div>
                         <i data-lucide="chevron-down" class="h-4 w-4 text-slate-500 transition-colors"></i>
@@ -161,7 +166,7 @@
                         <i data-lucide="menu" class="h-6 w-6"></i>
                     </button>
 
-                    @if(Auth::user()->role === 'admin')
+                    @if(in_array(Auth::user()->role, ['admin', 'hr_admin'], true))
                         <a href="{{ route('dashboard') }}"
                             class="sidebar-link {{ request()->routeIs('dashboard') ? 'sidebar-link-active' : '' }}">
                             <i data-lucide="layout-dashboard" class="h-5 w-5"></i>
@@ -183,6 +188,12 @@
                             class="sidebar-link {{ request()->routeIs('attendance.index') ? 'sidebar-link-active' : '' }}">
                             <i data-lucide="calendar" class="h-5 w-5"></i>
                             <span class="sidebar-text">Attendance</span>
+                        </a>
+                        <a href="{{ route('attendance.appeals.index') }}"
+                            class="sidebar-link {{ request()->routeIs('attendance.appeals.*') ? 'sidebar-link-active' : '' }}">
+                            <i data-lucide="message-square-warning" class="h-5 w-5"></i>
+                            <span class="sidebar-text">Attendance Appeals</span>
+                        </a>
 
                         <a href="{{ route('department.index')}}"
                             class="sidebar-link {{ request()->routeIs('department.index') ? 'sidebar-link-active' : '' }}">

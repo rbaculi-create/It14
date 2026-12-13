@@ -72,6 +72,7 @@
                 <option value="it_admin" {{ request('role') === 'it_admin' ? 'selected' : '' }}>IT Admin</option>
                 <option value="hr_admin" {{ request('role') === 'hr_admin' ? 'selected' : '' }}>HR Admin</option>
                 <option value="finance_admin" {{ request('role') === 'finance_admin' ? 'selected' : '' }}>Finance Admin</option>
+                <option value="manager" {{ request('role') === 'manager' ? 'selected' : '' }}>Manager</option>
                 <option value="employee" {{ request('role') === 'employee' ? 'selected' : '' }}>Employee</option>
             </select>
 

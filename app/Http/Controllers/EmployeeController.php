@@ -16,14 +16,14 @@ class EmployeeController extends Controller
     {
         $employees = Employee::with(['department', 'position', 'user'])->get();
         $departments = Department::all();
-        $positions = Position::all();
+        $positions = Position::with('department')->get();
         return view('admin.employees.manage_employee', compact('employees', 'departments', 'positions'));
     }
 
     public function create()
     {
         $departments = Department::all();
-        $positions = Position::all();
+        $positions = Position::with('department')->get();
 
         // Calculate next employee number
         $latestEmployee = Employee::orderBy('employee_id', 'desc')->first();
@@ -55,6 +55,7 @@ class EmployeeController extends Controller
             'phone' => 'nullable|string|max:20',
             'date_of_birth' => 'nullable|date',
             'salary' => 'nullable|numeric|min:0',
+            'monthly_allowance' => 'nullable|numeric|min:0',
             'join_date' => 'nullable|date',
             'employee_status' => 'nullable|string|max:50',
             'marital_status' => 'nullable|string|max:50',
@@ -187,6 +188,7 @@ class EmployeeController extends Controller
                     'date_of_birth' => $request->date_of_birth,
 
                     'salary_rate' => $request->salary,
+                    'monthly_allowance' => $request->monthly_allowance,
                     'hire_date' => $request->join_date,
 
                     'employment_status' => $request->employee_status,
@@ -236,6 +238,7 @@ class EmployeeController extends Controller
             'phone' => 'nullable|string|max:20',
             'date_of_birth' => 'nullable|date',
             'salary' => 'nullable|numeric|min:0',
+            'monthly_allowance' => 'nullable|numeric|min:0',
             'join_date' => 'nullable|date',
             'employee_status' => 'nullable|string|max:50',
             'marital_status' => 'nullable|string|max:50',
@@ -381,6 +384,7 @@ class EmployeeController extends Controller
                     'date_of_birth' => $request->date_of_birth,
 
                     'salary_rate' => $request->salary,
+                    'monthly_allowance' => $request->monthly_allowance,
                     'hire_date' => $request->join_date,
 
                     'employment_status' => $request->employee_status,

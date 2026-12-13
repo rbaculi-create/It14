@@ -11,8 +11,12 @@ use App\Http\Controllers\PhilhealthController;
 use App\Http\Controllers\PagibigController;
 use App\Http\Controllers\TaxController;
 use App\Http\Controllers\PayrollController;
+use App\Http\Controllers\AllowanceClaimController;
+use App\Http\Controllers\EmployeeLoanController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\AttendanceAppealController;
+use App\Http\Controllers\BiometricAttendanceController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\PasswordResetController;
 
@@ -23,39 +27,6 @@ Route::get('/', function () {
 Route::get('/login', function () {
     return view('auth.login');
 })->name('login');
-
-Route::get('/register', function () {
-    return view('auth.register');
-})->name('register');
-
-Route::post('/register', function (Illuminate\Http\Request $request) {
-    $validated = $request->validate([
-        'first_name' => ['required', 'string', 'max:255'],
-        'middle_name' => ['nullable', 'string', 'max:255'],
-        'last_name' => ['required', 'string', 'max:255'],
-        'suffix' => ['nullable', 'string', 'max:50'],
-        'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-        'password' => ['required', 'string', 'min:8', 'confirmed'],
-    ]);
-
-    $nameParts = array_filter([
-        $validated['first_name'],
-        $validated['middle_name'] ?? null,
-        $validated['last_name'],
-        $validated['suffix'] ?? null,
-    ]);
-    $fullName = implode(' ', $nameParts);
-
-    $user = \App\Models\User::create([
-        'name' => $fullName,
-        'email' => $validated['email'],
-        'password' => \Illuminate\Support\Facades\Hash::make($validated['password']),
-        'role' => 'admin',
-    ]);
-
-    // Do not auto-login after registration. Send the user to login first.
-    return redirect()->route('login')->with('success', 'Registration successful! Please log in.');
-})->name('register.store');
 
 Route::get('/password-reset', [PasswordResetController::class, 'showRequestForm'])->name('password.request');
 
@@ -149,6 +120,7 @@ Route::post('/login', function (Illuminate\Http\Request $request) {
             'admin', 'hr_admin' => 'dashboard',
             'it_admin' => 'it_admin.dashboard',
             'finance_admin' => 'finance_admin.dashboard',
+            'manager' => 'manager.attendance.index',
             default => 'user.dashboard',
         };
 
@@ -174,12 +146,20 @@ Route::post('/login', function (Illuminate\Http\Request $request) {
         'email' => 'The provided credentials do not match our records.',
     ])->onlyInput('email');
 });
+Route::middleware(['auth', 'manager'])->prefix('manager')->name('manager.')->group(function () {
+    Route::get('/attendance', [App\Http\Controllers\ManagerAttendanceController::class, 'index'])
+        ->name('attendance.index');
+    Route::post('/attendance/{attendance}/appeals', [AttendanceAppealController::class, 'storeForTeamMember'])
+        ->name('attendance.appeals.store');
+});
 Route::middleware(['auth', 'employee'])->group(function () {
     // EMPLOYEE ROUTES (Strictly for Employees only)
     Route::get('/user-dashboard', [DashboardController::class, 'userIndex'])->name('user.dashboard');
 
     Route::get('/my-attendance', [AttendanceController::class, 'myAttendance'])->name('user.attendance');
     Route::get('/my-attendance/report', [AttendanceController::class, 'report'])->name('user.attendance.report');
+    Route::post('/my-attendance/{attendance}/appeals', [AttendanceAppealController::class, 'store'])
+        ->name('user.attendance.appeals.store');
 
     Route::get('/payslip', [PayrollController::class, 'myPayslip'])->name('user.payslip');
     Route::get('/payslip/{payroll}/download-pdf', [PayrollController::class, 'downloadPayslipPdf'])->name('user.payslip.download_pdf');
@@ -187,15 +167,20 @@ Route::middleware(['auth', 'employee'])->group(function () {
     Route::get('/leave_form', [LeaveController::class, 'showForm'])->name('user.leave_form');
     Route::post('/leave_form', [LeaveController::class, 'store'])->name('user.leave_form.store');
     Route::get('/my-requests', [LeaveRequestController::class, 'myRequests'])->name('user.my_requests');
+    Route::get('/allowance-claims', [AllowanceClaimController::class, 'employeeIndex'])->name('user.allowance_claims.index');
+    Route::post('/allowance-claims', [AllowanceClaimController::class, 'store'])->name('user.allowance_claims.store');
+    Route::get('/loan-requests', [EmployeeLoanController::class, 'employeeIndex'])->name('user.loans.index');
+    Route::post('/loan-requests', [EmployeeLoanController::class, 'store'])->name('user.loans.store');
 
-    Route::post('/my-attendance/clock-in', [AttendanceController::class, 'userClockIn'])->name('user.clock_in');
-    Route::post('/my-attendance/clock-out', [AttendanceController::class, 'userClockOut'])->name('user.clock_out');
     Route::get('/my-attendance/day-status', [AttendanceController::class, 'getDayStatus'])->name('user.day_status');
 
 });
 
 // SHARED ROUTES (Accessible by both Employees and Admins)
 Route::middleware(['auth'])->group(function () {
+    Route::get('/allowance-claims/{claim}/receipt', [AllowanceClaimController::class, 'receipt'])
+        ->name('allowance_claims.receipt');
+
     Route::get('/profile/settings', function () {
         if (in_array(Illuminate\Support\Facades\Auth::user()->role, ['admin', 'hr_admin'], true)) {
             return view('admin.settings.index');
@@ -252,10 +237,18 @@ Route::middleware(['auth', 'admin'])->group(function () {
     // Attendance Management
     Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance.index');
     Route::post('/attendance', [AttendanceController::class, 'store'])->name('attendance.store');
+    Route::post('/attendance/import', [BiometricAttendanceController::class, 'import'])->name('attendance.import');
+    Route::get('/attendance/template', [BiometricAttendanceController::class, 'template'])->name('attendance.template');
+    Route::get('/attendance/appeals', [AttendanceAppealController::class, 'index'])->name('attendance.appeals.index');
+    Route::patch('/attendance/appeals/{appeal}/review', [AttendanceAppealController::class, 'review'])->name('attendance.appeals.review');
 
     // Leave Approvals & Workflow
     Route::get('/approval_workflow', [LeaveRequestController::class, 'index'])->name('approval_workflow.index');
     Route::patch('/approval_workflow/{leaveRequest}/status', [LeaveRequestController::class, 'updateStatus'])->name('approval_workflow.status');
+    Route::get('/allowance-claims/review', [AllowanceClaimController::class, 'hrIndex'])->name('allowance_claims.hr.index');
+    Route::patch('/allowance-claims/{claim}/hr-review', [AllowanceClaimController::class, 'hrReview'])->name('allowance_claims.hr.review');
+    Route::get('/loan-requests/review', [EmployeeLoanController::class, 'hrIndex'])->name('loans.hr.index');
+    Route::patch('/loan-requests/{loan}/hr-review', [EmployeeLoanController::class, 'hrReview'])->name('loans.hr.review');
     Route::post('/notifications/clear', [LeaveRequestController::class, 'clearNotifications'])->name('notifications.clear');
     Route::post('/notifications/mark-as-viewed', [LeaveRequestController::class, 'markAsViewed'])->name('notifications.viewed');
 
@@ -326,8 +319,12 @@ Route::middleware(['auth', 'finance_admin'])->prefix('finance_admin')->name('fin
     Route::get('/deductions/government-contributions', [ReportsController::class, 'governmentContributions'])->name('deductions.government');
     Route::get('/deductions/loans', [ReportsController::class, 'loanDeductions'])->name('deductions.loans');
     Route::get('/deductions/other', [ReportsController::class, 'otherDeductions'])->name('deductions.other');
-    Route::get('/allowances/pending-claims', [ReportsController::class, 'pendingClaims'])->name('allowances.pending');
-    Route::get('/allowances/approved-claims', [ReportsController::class, 'approvedClaims'])->name('allowances.approved');
+    Route::get('/allowances/pending-claims', [AllowanceClaimController::class, 'financePending'])->name('allowances.pending');
+    Route::get('/allowances/approved-claims', [AllowanceClaimController::class, 'financeApproved'])->name('allowances.approved');
+    Route::patch('/allowances/{claim}/review', [AllowanceClaimController::class, 'financeReview'])->name('allowances.review');
+    Route::get('/loans', [EmployeeLoanController::class, 'financeIndex'])->name('loans.index');
+    Route::patch('/loans/{loan}/review', [EmployeeLoanController::class, 'financeReview'])->name('loans.review');
+    Route::patch('/loans/{loan}/disburse', [EmployeeLoanController::class, 'markDisbursed'])->name('loans.disburse');
     Route::get('/reports/payroll-summary', [ReportsController::class, 'payrollSummary'])->name('reports.payroll_summary');
     Route::get('/reports/government-remittance', [ReportsController::class, 'governmentRemittance'])->name('reports.government_remittance');
     Route::get('/reports/tax-bIR', [ReportsController::class, 'taxBIR'])->name('reports.tax_bir');

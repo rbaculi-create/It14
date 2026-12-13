@@ -97,6 +97,17 @@
                     'Payslip generation',
                 ],
             ],
+            'manager' => [
+                'label'    => 'Manager',
+                'subtitle' => 'Assigned team attendance oversight',
+                'icon'     => 'users',
+                'bg'       => 'background:linear-gradient(135deg,#14b8a6,#0d9488)',
+                'perms'    => [
+                    'View attendance for assigned employees',
+                    'Submit an attendance appeal at an employee’s request',
+                    'Track appeal status and HR responses',
+                ],
+            ],
             'employee' => [
                 'label'    => 'Employee',
                 'subtitle' => 'Self-service portal access',

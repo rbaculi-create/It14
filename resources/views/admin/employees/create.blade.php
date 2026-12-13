@@ -90,7 +90,7 @@
                                     <option value="" disabled selected>Select Position</option>
                                     @foreach($positions as $pos)
                                         <option value="{{ $pos->position_id }}" data-salary="{{ $pos->basic_salary }}" {{ old('position') == $pos->position_id ? 'selected' : '' }}>
-                                            {{ $pos->position_name }}
+                                            {{ $pos->position_name }} — {{ $pos->department?->department_name ?? 'No department' }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -100,6 +100,15 @@
                                 <input type="number" id="salary_input" name="salary" class="form-input readonly-field"
                                     placeholder="Auto-filled" value="{{ old('salary') }}" readonly>
                             </div>
+                        </div>
+                        <div class="form-row-3">
+                            <div class="form-group">
+                                <label class="form-label">Monthly Allowance (PHP):</label>
+                                <input type="number" name="monthly_allowance" class="form-input" min="0" step="0.01"
+                                    placeholder="0.00" value="{{ old('monthly_allowance') }}">
+                            </div>
+                            <div></div>
+                            <div></div>
                         </div>
                     </div>
                 </div>

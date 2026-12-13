@@ -21,6 +21,7 @@ class EmployeeMiddleware
                 'admin', 'hr_admin' => 'dashboard',
                 'it_admin' => 'it_admin.dashboard',
                 'finance_admin' => 'finance_admin.dashboard',
+                'manager' => 'manager.attendance.index',
                 default => null,
             };
 

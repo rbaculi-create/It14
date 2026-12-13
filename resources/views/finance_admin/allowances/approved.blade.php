@@ -55,7 +55,7 @@
     <div class="page-header">
         <div>
             <h2 class="page-title">Approved Claims</h2>
-            <p class="page-subtitle">Leave and allowance requests that have been approved</p>
+            <p class="page-subtitle">Reimbursement claims approved by HR and Finance</p>
         </div>
         <span class="count-pill">
             <i data-lucide="check-circle" style="width:14px;height:14px;"></i>
@@ -65,7 +65,7 @@
 
     <div class="panel">
         <div class="panel-header">
-            <span class="panel-title">Approved Leave / Allowance Requests</span>
+            <span class="panel-title">Approved reimbursement claims</span>
         </div>
         <div class="table-wrap">
             @if($claims->count())
@@ -74,12 +74,11 @@
                     <tr>
                         <th>#</th>
                         <th>Employee</th>
-                        <th>Leave Type</th>
-                        <th>Date From</th>
-                        <th>Date To</th>
-                        <th>Days</th>
-                        <th>Filed On</th>
-                        <th>Status</th>
+                        <th>Category</th>
+                        <th>Expense Date</th>
+                        <th>Amount</th>
+                        <th>Description</th>
+                        <th>Receipt</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -89,14 +88,11 @@
                         <td style="font-weight:600;">
                             {{ $claim->employee->first_name ?? '' }} {{ $claim->employee->last_name ?? 'Unknown' }}
                         </td>
-                        <td>{{ $claim->leave_type }}</td>
-                        <td>{{ \Carbon\Carbon::parse($claim->start_date)->format('M d, Y') }}</td>
-                        <td>{{ \Carbon\Carbon::parse($claim->end_date)->format('M d, Y') }}</td>
-                        <td>
-                            {{ \Carbon\Carbon::parse($claim->start_date)->diffInDays(\Carbon\Carbon::parse($claim->end_date)) + 1 }} day(s)
-                        </td>
-                        <td>{{ $claim->date_filed ? \Carbon\Carbon::parse($claim->date_filed)->format('M d, Y') : $claim->created_at->format('M d, Y') }}</td>
-                        <td><span class="status-badge status-approved">Approved</span></td>
+                        <td>{{ $claim->category }}</td>
+                        <td>{{ $claim->claim_date->format('M d, Y') }}</td>
+                        <td>₱{{ number_format((float) $claim->amount, 2) }}</td>
+                        <td>{{ $claim->description }}</td>
+                        <td><a href="{{ route('allowance_claims.receipt', $claim) }}">Download</a></td>
                     </tr>
                     @endforeach
                 </tbody>
@@ -104,11 +100,12 @@
             @else
             <div class="empty-state">
                 <i data-lucide="inbox" style="width:3rem;height:3rem;margin:0 auto 0.75rem;display:block;opacity:0.2;"></i>
-                <p>No approved claims found.</p>
+                <p>No approved reimbursement claims found.</p>
             </div>
             @endif
         </div>
     </div>
+    {{ $claims->links() }}
 
 </div>
 @endsection

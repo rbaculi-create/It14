@@ -18,6 +18,7 @@ class Employee extends Model
         'employee_number',
         'created_by',
         'user_id',
+        'manager_employee_id',
         'profile_photo',
 
         // Personal Information
@@ -44,6 +45,7 @@ class Employee extends Model
         'contact_info',
         'date_of_birth',
         'salary_rate',
+        'monthly_allowance',
         'hire_date',
         'employment_status',
         'marital_status',
@@ -73,6 +75,16 @@ class Employee extends Model
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
+    }
+
+    public function manager()
+    {
+        return $this->belongsTo(self::class, 'manager_employee_id', 'employee_id');
+    }
+
+    public function directReports()
+    {
+        return $this->hasMany(self::class, 'manager_employee_id', 'employee_id');
     }
 
     public function getNameAttribute()

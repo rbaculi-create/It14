@@ -38,11 +38,9 @@
             <div class="employee-department-select">
                 <select>
                     <option>All Departments</option>
-                    <option>Engineering</option>
-                    <option>Finance</option>
-                    <option>Human Resources</option>
-                    <option>Sales</option>
-                    <option>Marketing</option>
+                    @foreach($departments as $department)
+                        <option>{{ $department->department_name }}</option>
+                    @endforeach
                 </select>
             </div>
         </div>
@@ -100,7 +98,7 @@
                             </span>
                         </td>
                         <td class="employee-salary">₱{{ number_format($employee->salary_rate ?? $employee->position->basic_salary ?? 0, 2) }}</td>
-                        <td class="employee-allowance">₱0.00</td>
+                        <td class="employee-allowance">₱{{ number_format($employee->monthly_allowance ?? 0, 2) }}</td>
                         <td>
                             <span class="status-badge badge-{{ strtolower($employee->employment_status ?? 'regular') }}">
                                 {{ $employee->employment_status ?? 'Regular' }}
@@ -120,6 +118,7 @@
                                             'position' => $employee->position->position_name ?? 'N/A',
                                             'department' => $employee->department->department_name ?? 'N/A',
                                             'salary' => '₱' . number_format($employee->salary_rate ?? $employee->position->basic_salary ?? 0, 2),
+                                            'allowance' => '₱' . number_format($employee->monthly_allowance ?? 0, 2),
                                             'status' => $employee->employment_status ?? 'Regular',
                                             'hire-date' => $employee->hire_date ? \Carbon\Carbon::parse($employee->hire_date)->format('M d, Y') : 'N/A',
                                             'sex' => $employee->sex ?? 'N/A',
@@ -162,7 +161,8 @@
                                             'employment_status' => $employee->employment_status,
                                             'department_id' => $employee->department_id,
                                             'position_id' => $employee->position_id,
-                                            'salary_rate' => $employee->salary_rate ?? ($employee->position->basic_salary ?? '')
+                                            'salary_rate' => $employee->salary_rate ?? ($employee->position->basic_salary ?? ''),
+                                            'monthly_allowance' => $employee->monthly_allowance ?? '',
                                         ]) }})">
                                     Edit
                                 </button>
@@ -303,6 +303,13 @@
                         </div>
                     </div>
                     <div class="view-card">
+                        <div class="view-card-icon"><i data-lucide="wallet"></i></div>
+                        <div class="view-card-content">
+                            <p class="view-card-label">Monthly Allowance</p>
+                            <p class="view-card-value" id="view-allowance">---</p>
+                        </div>
+                    </div>
+                    <div class="view-card">
                         <div class="view-card-icon"><i data-lucide="shield-check"></i></div>
                         <div class="view-card-content">
                             <p class="view-card-label">Employment Status</p>
@@ -420,7 +427,7 @@
                                             <option value="" disabled>Select Position</option>
                                             @foreach($positions as $pos)
                                                 <option value="{{ $pos->position_id }}" data-salary="{{ $pos->basic_salary }}">
-                                                    {{ $pos->position_name }}
+                                                    {{ $pos->position_name }} — {{ $pos->department?->department_name ?? 'No department' }}
                                                 </option>
                                             @endforeach
                                         </select>
@@ -429,6 +436,15 @@
                                         <label class="form-label">Basic Salary:</label>
                                         <input type="number" id="edit_salary_input" name="salary" class="form-input readonly-field" readonly>
                                     </div>
+                                </div>
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label class="form-label">Monthly Allowance (PHP):</label>
+                                        <input type="number" id="edit_allowance_input" name="monthly_allowance"
+                                            class="form-input" min="0" step="0.01">
+                                    </div>
+                                    <div></div>
+                                    <div></div>
                                 </div>
                             </div>
                         </div>
@@ -702,6 +718,7 @@
             document.getElementById('edit_department').value = data.department_id || '';
             document.getElementById('edit_position_select').value = data.position_id || '';
             document.getElementById('edit_salary_input').value = data.salary_rate || '';
+            document.getElementById('edit_allowance_input').value = data.monthly_allowance || '';
 
             document.getElementById('edit_first_name').value = data.first_name || '';
             document.getElementById('edit_middle_name').value = data.middle_name || '';

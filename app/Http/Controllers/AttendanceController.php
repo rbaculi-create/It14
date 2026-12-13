@@ -87,6 +87,7 @@ class AttendanceController extends Controller
         $employeeId = $employee->employee_id;
 
         $attendances = Attendance::where('employee_id', $employeeId)
+            ->with('appeals')
             ->orderBy('date', 'desc')
             ->get();
 
@@ -124,6 +125,7 @@ class AttendanceController extends Controller
 
         // ── Raw attendance records in range ──────────────────────────────
         $attendances = Attendance::where('employee_id', $employeeId)
+            ->with('appeals')
             ->whereBetween('date', [$from, $to])
             ->orderBy('date')
             ->get();
@@ -179,119 +181,6 @@ class AttendanceController extends Controller
             'showUndertime',
             'showUnpaidLeave'
         ));
-    }
-
-    // ─────────────────────────────────────────────
-    //  USER: Clock In Action
-    // ─────────────────────────────────────────────
-    public function userClockIn(Request $request)
-    {
-        $employee = Auth::user()->employee;
-        if (!$employee) {
-            return response()->json(['success' => false, 'message' => 'No employee record found.'], 404);
-        }
-
-        $today = $request->input('date') ? Carbon::parse($request->input('date'))->toDateString() : Carbon::now()->toDateString();
-
-        // Check if already clocked in today
-        $attendance = Attendance::where('employee_id', $employee->employee_id)
-            ->where('date', $today)
-            ->first();
-
-        if ($attendance && $attendance->time_in) {
-            return response()->json(['success' => false, 'message' => 'You have already clocked in for this date.'], 400);
-        }
-
-        // Fixed clock-in target time: 08:00 AM
-        $now = Carbon::now();
-        $currentTime = $now->toTimeString();
-        $targetIn = Carbon::parse($today . ' 08:00:00');
-
-        $lateMinutes = 0;
-        if ($now->greaterThan($targetIn)) {
-            $lateMinutes = $now->diffInMinutes($targetIn);
-        }
-
-        if (!$attendance) {
-            $attendance = new Attendance();
-            $attendance->employee_id = $employee->employee_id;
-            $attendance->date = $today;
-        }
-
-        $attendance->time_in = $currentTime;
-        $attendance->time_out = null;
-        $attendance->late_minutes = $lateMinutes;
-        $attendance->undertime_minutes = 0;
-        $attendance->overtime_hours = 0;
-        $attendance->total_hours = 0;
-        $attendance->status = 'Present';
-        $attendance->save();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Clock-In successful!',
-            'time_in' => Carbon::parse($currentTime)->format('g:i A'),
-            'late_minutes' => $lateMinutes
-        ]);
-    }
-
-    // ─────────────────────────────────────────────
-    //  USER: Clock Out Action
-    // ─────────────────────────────────────────────
-    public function userClockOut(Request $request)
-    {
-        $employee = Auth::user()->employee;
-        if (!$employee) {
-            return response()->json(['success' => false, 'message' => 'No employee record found.'], 404);
-        }
-
-        $today = $request->input('date') ? Carbon::parse($request->input('date'))->toDateString() : Carbon::now()->toDateString();
-
-        $attendance = Attendance::where('employee_id', $employee->employee_id)
-            ->where('date', $today)
-            ->first();
-
-        if (!$attendance || !$attendance->time_in) {
-            return response()->json(['success' => false, 'message' => 'You must clock in first.'], 400);
-        }
-
-        if ($attendance->time_out) {
-            return response()->json(['success' => false, 'message' => 'You have already clocked out for this date.'], 400);
-        }
-
-        $now = Carbon::now();
-        $currentTime = $now->toTimeString();
-
-        // Fixed clock-out target time: 04:00 PM (16:00:00)
-        $targetOut = Carbon::parse($today . ' 16:00:00');
-
-        $undertimeMinutes = 0;
-        $overtimeHours = 0;
-
-        if ($now->lessThan($targetOut)) {
-            $undertimeMinutes = $now->diffInMinutes($targetOut);
-        } else {
-            $overtimeHours = round($now->diffInMinutes($targetOut) / 60, 2);
-        }
-
-        // Calculate total hours worked
-        $timeIn = Carbon::parse($today . ' ' . $attendance->time_in);
-        $totalHours = round($now->diffInMinutes($timeIn) / 60, 2);
-
-        $attendance->time_out = $currentTime;
-        $attendance->undertime_minutes = $undertimeMinutes;
-        $attendance->overtime_hours = $overtimeHours;
-        $attendance->total_hours = $totalHours;
-        $attendance->save();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Clock-Out successful!',
-            'time_out' => Carbon::parse($currentTime)->format('g:i A'),
-            'undertime_minutes' => $undertimeMinutes,
-            'overtime_hours' => $overtimeHours,
-            'total_hours' => $totalHours
-        ]);
     }
 
     // ─────────────────────────────────────────────

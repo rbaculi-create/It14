@@ -39,7 +39,7 @@ class ReportsController extends Controller
         $totalOvertimeHours = Attendance::whereBetween('date', [$start, $end])->sum('overtime_hours');
 
         // 4. Pending Leaves (Current active total, doesn't depend strictly on range)
-        $pendingLeaves = Leave_Request::where('status', 'Pending')->count();
+        $pendingLeaves = Leave_Request::where('status', 'pending')->count();
 
         // Previous Month Comparison for Stats
         $prevStart = Carbon::parse($dateFrom)->subMonth()->startOfMonth();
@@ -292,6 +292,11 @@ class ReportsController extends Controller
 
     public function loanDeductions(Request $request)
     {
+        $request->validate([
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
+
         $dateFrom = $request->query('date_from', Carbon::now()->startOfMonth()->toDateString());
         $dateTo   = $request->query('date_to',   Carbon::now()->endOfMonth()->toDateString());
 
@@ -301,7 +306,9 @@ class ReportsController extends Controller
         // deduction_id = 5  →  loan / cash advance
         $deductions = Payroll_Deduction::with(['payroll.employee.department'])
             ->where('deduction_id', 5)
-            ->whereHas('payroll', fn($q) => $q->whereBetween('payroll_date', [$start, $end]))
+            ->whereHas('payroll', fn($q) => $q
+                ->whereBetween('payroll_date', [$start, $end])
+                ->where('status', 'approved'))
             ->get();
 
         $rows = $deductions->map(function ($d) {
@@ -318,6 +325,30 @@ class ReportsController extends Controller
 
         $totalAmount = $rows->sum('amount');
 
+        if ($request->query('export') === 'csv') {
+            $filename = "loan_deductions_{$dateFrom}_to_{$dateTo}.csv";
+            $headers = [
+                'Content-Type' => 'text/csv',
+                'Content-Disposition' => "attachment; filename={$filename}",
+            ];
+
+            return response()->stream(function () use ($rows) {
+                $file = fopen('php://output', 'w');
+                fputcsv($file, ['Employee', 'Department', 'Period Start', 'Period End', 'Pay Date', 'Loan/Cash Advance (PHP)']);
+                foreach ($rows as $row) {
+                    fputcsv($file, [
+                        $row['employee'],
+                        $row['department'],
+                        $row['period_start'],
+                        $row['period_end'],
+                        $row['pay_date'],
+                        $row['amount'],
+                    ]);
+                }
+                fclose($file);
+            }, 200, $headers);
+        }
+
         return view('finance_admin.deductions.loans', compact(
             'rows', 'totalAmount', 'dateFrom', 'dateTo'
         ));
@@ -329,6 +360,11 @@ class ReportsController extends Controller
 
     public function otherDeductions(Request $request)
     {
+        $request->validate([
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
+
         $dateFrom = $request->query('date_from', Carbon::now()->startOfMonth()->toDateString());
         $dateTo   = $request->query('date_to',   Carbon::now()->endOfMonth()->toDateString());
 
@@ -355,6 +391,31 @@ class ReportsController extends Controller
 
         $totalAmount = $rows->sum('amount');
 
+        if ($request->query('export') === 'csv') {
+            $filename = "other_deductions_{$dateFrom}_to_{$dateTo}.csv";
+            $headers = [
+                'Content-Type' => 'text/csv',
+                'Content-Disposition' => "attachment; filename={$filename}",
+            ];
+
+            return response()->stream(function () use ($rows) {
+                $file = fopen('php://output', 'w');
+                fputcsv($file, ['Employee', 'Department', 'Deduction', 'Period Start', 'Period End', 'Pay Date', 'Amount (PHP)']);
+                foreach ($rows as $row) {
+                    fputcsv($file, [
+                        $row['employee'],
+                        $row['department'],
+                        $row['deduction_name'],
+                        $row['period_start'],
+                        $row['period_end'],
+                        $row['pay_date'],
+                        $row['amount'],
+                    ]);
+                }
+                fclose($file);
+            }, 200, $headers);
+        }
+
         return view('finance_admin.deductions.other', compact(
             'rows', 'totalAmount', 'dateFrom', 'dateTo'
         ));
@@ -367,7 +428,7 @@ class ReportsController extends Controller
     public function pendingClaims(Request $request)
     {
         $claims = Leave_Request::with('employee')
-            ->where('status', 'Pending')
+            ->where('status', 'pending')
             ->latest()
             ->get();
 
@@ -381,7 +442,7 @@ class ReportsController extends Controller
     public function approvedClaims(Request $request)
     {
         $claims = Leave_Request::with('employee')
-            ->where('status', 'Approved')
+            ->where('status', 'approved')
             ->latest()
             ->get();
 

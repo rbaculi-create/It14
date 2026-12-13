@@ -236,7 +236,7 @@
             </table>
 
             {{-- Government Contributions --}}
-            <h2 class="section-title">Government Contributions & Deductions</h2>
+            <h2 class="section-title">Government Contributions & Payroll Deductions</h2>
             <table class="payroll-table">
                 <thead>
                     <tr>
@@ -264,6 +264,18 @@
                         <td>₱{{ number_format($breakdown['pagibig']['employee_share'] ?? 0, 2) }}</td>
                         <td>₱{{ number_format($breakdown['pagibig']['employer_share'] ?? 0, 2) }}</td>
                         <td>₱{{ number_format($breakdown['pagibig']['total'] ?? 0, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td>Withholding Tax</td>
+                        <td>₱{{ number_format($breakdown['tax']['employee_share'] ?? 0, 2) }}</td>
+                        <td>—</td>
+                        <td>₱{{ number_format($breakdown['tax']['employee_share'] ?? 0, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td>Loan / Cash Advance</td>
+                        <td>₱{{ number_format($payroll->deductions->where('deduction_id', 5)->sum('deduction_amount'), 2) }}</td>
+                        <td>—</td>
+                        <td>₱{{ number_format($payroll->deductions->where('deduction_id', 5)->sum('deduction_amount'), 2) }}</td>
                     </tr>
                 </tbody>
             </table>

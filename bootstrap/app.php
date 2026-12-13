@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'it_admin' => \App\Http\Middleware\ItAdminMiddleware::class,
             'finance_admin' => \App\Http\Middleware\FinanceAdminMiddleware::class,
             'employee' => \App\Http\Middleware\EmployeeMiddleware::class,
+            'manager' => \App\Http\Middleware\ManagerMiddleware::class,
             'payroll_access' => \App\Http\Middleware\PayrollAccessMiddleware::class,
             'superadmin.auth' => \App\Http\Middleware\SuperadminAuthenticated::class,
         ]);
