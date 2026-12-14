@@ -153,7 +153,7 @@ test('payroll run creates payroll record and deductions in database', function (
     ]);
 });
 
-test('monthly deductions run once on first pay and second-half attendance deductions carry to next first pay', function () {
+test('monthly deductions run once, absences reduce basic pay, and second-half late and undertime carry to next first pay', function () {
     Sss::create([
         'sss_range_from' => 0,
         'sss_range_to' => 9999999,
@@ -247,10 +247,13 @@ test('monthly deductions run once on first pay and second-half attendance deduct
         'deduction_id' => 5,
         'deduction_amount' => 200,
     ]);
-    $this->assertDatabaseHas('payroll_deduction', [
+    $this->assertDatabaseHas('payroll', [
+        'payroll_id' => $januaryFirst->payroll_id,
+        'basic_salary' => 0,
+    ]);
+    $this->assertDatabaseMissing('payroll_deduction', [
         'payroll_id' => $januaryFirst->payroll_id,
         'deduction_id' => 6,
-        'deduction_amount' => 681.82,
     ]);
 
     $this->actingAs($financeAdmin)
@@ -259,13 +262,17 @@ test('monthly deductions run once on first pay and second-half attendance deduct
 
     $runPayroll('2026-01-16', '2026-01-31');
     $januarySecond = \App\Models\Payroll::latest('payroll_id')->firstOrFail();
-    foreach ([1, 2, 3, 4, 6, 7, 8] as $deductionId) {
+    foreach ([1, 2, 3, 4, 7, 8] as $deductionId) {
         $this->assertDatabaseHas('payroll_deduction', [
             'payroll_id' => $januarySecond->payroll_id,
             'deduction_id' => $deductionId,
             'deduction_amount' => 0,
         ]);
     }
+    $this->assertDatabaseMissing('payroll_deduction', [
+        'payroll_id' => $januarySecond->payroll_id,
+        'deduction_id' => 6,
+    ]);
     $this->assertDatabaseMissing('payroll_deduction', [
         'payroll_id' => $januarySecond->payroll_id,
         'deduction_id' => 5,
@@ -284,10 +291,9 @@ test('monthly deductions run once on first pay and second-half attendance deduct
         'deduction_id' => 5,
         'deduction_amount' => 200,
     ]);
-    $this->assertDatabaseHas('payroll_deduction', [
+    $this->assertDatabaseMissing('payroll_deduction', [
         'payroll_id' => $februaryFirst->payroll_id,
         'deduction_id' => 6,
-        'deduction_amount' => 1363.64,
     ]);
     $this->assertDatabaseHas('payroll_deduction', [
         'payroll_id' => $februaryFirst->payroll_id,

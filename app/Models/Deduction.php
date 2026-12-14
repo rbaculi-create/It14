@@ -10,7 +10,7 @@ class Deduction extends Model
     protected $primaryKey = 'deduction_id';
 
     protected $fillable = [
-
+        'deduction_id',
         'deduction_name',
     ];
 }

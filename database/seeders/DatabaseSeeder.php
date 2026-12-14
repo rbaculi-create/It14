@@ -20,6 +20,8 @@ class DatabaseSeeder extends Seeder
         \App\Models\Deduction::updateOrCreate(['deduction_id' => 3], ['deduction_name' => 'Pag-IBIG']);
         \App\Models\Deduction::updateOrCreate(['deduction_id' => 4], ['deduction_name' => 'Tax']);
         \App\Models\Deduction::updateOrCreate(['deduction_id' => 5], ['deduction_name' => 'Loan/Cash Advance']);
+        \App\Models\Deduction::updateOrCreate(['deduction_id' => 7], ['deduction_name' => 'Late']);
+        \App\Models\Deduction::updateOrCreate(['deduction_id' => 8], ['deduction_name' => 'Undertime']);
 
         $this->call(OrganizationSeeder::class);
         $this->call(GovernmentContributionSeeder::class);

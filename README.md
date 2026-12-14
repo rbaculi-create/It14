@@ -61,9 +61,10 @@ Employees can also request interest-free loans or cash advances. HR reviews each
 then Finance approves the repayment term and separately records when funds are disbursed.
 Payroll runs use two attendance-based periods: the 1st–15th and the 16th through month-end.
 Monthly SSS, PhilHealth, Pag-IBIG, withholding tax, and loan repayments are deducted only
-on the first run of each month. Attendance deductions from the 1st–15th are included in
-that first run; attendance deductions from the 16th through month-end carry into the next
-month's first run. Payroll periods cannot overlap.
+on the first run of each month. Late and undertime deductions from the 1st–15th are included
+in that first run; late and undertime from the 16th through month-end carry into the next
+month's first run. Absences reduce attendance-based basic pay and are not deducted separately.
+Payroll periods cannot overlap.
 
 Loan repayments start after disbursement, are scheduled once per monthly first-pay run,
 and count as paid only when Finance approves payroll. Multiple active loans are allowed,
