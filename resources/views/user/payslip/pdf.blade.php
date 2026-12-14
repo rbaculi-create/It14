@@ -165,7 +165,7 @@
                 <div class="sec-hdr">Salary Summary</div>
                 <table class="dt">
                     <tr><td>Monthly Salary</td><td class="r">&#8369;{{ number_format($monthlySalary, 2) }}</td></tr>
-                    <tr class="even"><td>Semi-Monthly Basic (&divide; 2)</td><td class="r bold">&#8369;{{ number_format($payroll->basic_salary, 2) }}</td></tr>
+                    <tr class="even"><td>Basic Salary (Attendance-Based)</td><td class="r bold">&#8369;{{ number_format($payroll->basic_salary, 2) }}</td></tr>
                     <tr><td>Daily Rate (&divide; 22 days)</td><td class="r">&#8369;{{ number_format($monthlySalary > 0 ? $monthlySalary/22 : 0, 2) }}</td></tr>
                     <tr class="even"><td>Hourly Rate</td><td class="r">&#8369;{{ number_format($monthlySalary > 0 ? $monthlySalary/22/8 : 0, 2) }}</td></tr>
                 </table>
@@ -196,7 +196,7 @@
                         <tr><th>Description</th><th class="r">Amount</th></tr>
                     </thead>
                     <tbody>
-                        <tr><td>Basic Salary (Semi-Monthly)</td><td class="r">&#8369;{{ number_format($payroll->basic_salary, 2) }}</td></tr>
+                        <tr><td>Basic Salary (Attendance-Based)</td><td class="r">&#8369;{{ number_format($payroll->basic_salary, 2) }}</td></tr>
                         <tr class="even"><td>Overtime Pay</td><td class="r">&#8369;{{ number_format($payroll->overtime_pay, 2) }}</td></tr>
                         <tr class="tot"><td>Gross Pay</td><td class="r blue">&#8369;{{ number_format($payroll->gross_pay, 2) }}</td></tr>
                     </tbody>
@@ -215,6 +215,13 @@
                         <tr class="tot"><td>Total Attendance Deductions</td><td class="r red">&#8369;{{ number_format($attendanceTotal, 2) }}</td></tr>
                     </tbody>
                 </table>
+                <div style="font-size:7pt; color:#64748b;">
+                    @if(\Carbon\Carbon::parse($payroll->payroll_period_start)->day === 1)
+                        Monthly contributions, tax, and loan repayments are deducted on the first pay. Attendance deductions from the prior month's second half may also be included.
+                    @else
+                        Monthly contributions, tax, and loan repayments are deducted on the first pay. Attendance deductions from this second-half period are carried to next month's first pay.
+                    @endif
+                </div>
             </td>
         </tr>
     </table>

@@ -20,7 +20,10 @@
             <h2 class="header-title">Create Payroll Run</h2>
             <p class="header-subtitle">
                 <span class="subtitle-dot"></span>
-                Generate payroll for active employees
+                Run payroll for active employees
+            </p>
+            <p class="header-subtitle">
+                Use 1–15 and 16–month-end periods. Monthly deductions are taken on the first pay; second-half attendance deductions carry to next month's first pay.
             </p>
         </div>
         {{-- Period filter form --}}

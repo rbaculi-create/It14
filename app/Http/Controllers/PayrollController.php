@@ -18,8 +18,15 @@ class PayrollController extends Controller
 {
     public function index(Request $request)
     {
-        $from = $request->input('from', now()->startOfMonth()->toDateString());
-        $to   = $request->input('to', now()->endOfMonth()->toDateString());
+        $today = now();
+        $defaultPeriodStart = $today->day <= 15
+            ? $today->copy()->startOfMonth()
+            : $today->copy()->day(16);
+        $defaultPeriodEnd = $today->day <= 15
+            ? $today->copy()->day(15)
+            : $today->copy()->endOfMonth();
+        $from = $request->input('from', $defaultPeriodStart->toDateString());
+        $to = $request->input('to', $defaultPeriodEnd->toDateString());
 
         $employees = Employee::with(['department', 'position'])->get();
 
@@ -32,7 +39,7 @@ class PayrollController extends Controller
             ->latest()
             ->get();
 
-        return view('admin.employees.payroll_run', compact('employees', 'payrolls'));
+        return view('admin.employees.payroll_run', compact('employees', 'payrolls', 'from', 'to'));
     }
 
     public function generate(Request $request)
@@ -61,7 +68,19 @@ class PayrollController extends Controller
             ]
         )->validate();
 
-        return DB::transaction(function () use ($employee, $from, $to, $payrollService) {
+        $periodStart = \Carbon\Carbon::createFromFormat('Y-m-d', $from);
+        $periodEnd = \Carbon\Carbon::createFromFormat('Y-m-d', $to);
+        $sameMonth = $periodStart->isSameMonth($periodEnd);
+        $isFirstPay = $sameMonth && $periodStart->day === 1 && $periodEnd->day === 15;
+        $isSecondPay = $sameMonth && $periodStart->day === 16 && $periodEnd->isLastOfMonth();
+
+        abort_unless(
+            $isFirstPay || $isSecondPay,
+            422,
+            'Payroll periods must be the 1st–15th or the 16th–month end.'
+        );
+
+        return DB::transaction(function () use ($employee, $from, $to, $payrollService, $isFirstPay) {
             $employee = Employee::whereKey($employee->getKey())->lockForUpdate()->firstOrFail();
 
             $overlappingPayrollExists = Payroll::where('employee_id', $employee->employee_id)
@@ -70,20 +89,6 @@ class PayrollController extends Controller
                 ->exists();
 
             abort_unless(!$overlappingPayrollExists, 409, 'Payroll already exists for an overlapping period.');
-
-            $hasActiveLoans = EmployeeLoan::where('employee_id', $employee->employee_id)
-                ->where('status', 'active')
-                ->exists();
-
-            if ($hasActiveLoans) {
-                $periodStart = \Carbon\Carbon::createFromFormat('Y-m-d', $from);
-                $periodEnd = \Carbon\Carbon::createFromFormat('Y-m-d', $to);
-                $sameMonth = $periodStart->isSameMonth($periodEnd);
-                $isFirstHalf = $sameMonth && $periodStart->day === 1 && $periodEnd->day === 15;
-                $isSecondHalf = $sameMonth && $periodStart->day === 16 && $periodEnd->isLastOfMonth();
-
-                abort_unless($isFirstHalf || $isSecondHalf, 422, 'Loan installments require a semi-monthly payroll period (1–15 or 16–month end).');
-            }
 
             $hasUnapprovedLoanRepayment = LoanRepayment::whereHas('loan', function ($query) use ($employee) {
                 $query->where('employee_id', $employee->employee_id);
@@ -95,35 +100,44 @@ class PayrollController extends Controller
                 ->whereBetween('date', [$from, $to])
                 ->get();
 
+            $attendanceToDeduct = $isFirstPay ? $attendances : collect();
+            if ($isFirstPay) {
+                $previousMonth = \Carbon\Carbon::createFromFormat('Y-m-d', $from)->subMonth();
+                $previousSecondHalf = Attendance::where('employee_id', $employee->employee_id)
+                    ->whereBetween('date', [
+                        $previousMonth->copy()->day(16)->toDateString(),
+                        $previousMonth->copy()->endOfMonth()->toDateString(),
+                    ])
+                    ->get();
+                $attendanceToDeduct = $attendanceToDeduct->concat($previousSecondHalf);
+            }
+
             $daysWorked = $attendances->filter(fn ($attendance) =>
                 strtolower(trim($attendance->status ?? '')) === 'present'
             )->count();
-            $absentDays = $attendances->filter(fn ($attendance) =>
-                strtolower(trim($attendance->status ?? '')) === 'absent'
-            )->count();
-
-            $totalLateMinutes = $attendances->sum('late_minutes');
-            $totalUndertimeMinutes = $attendances->sum('undertime_minutes');
+            $totalLateMinutes = $attendanceToDeduct->sum('late_minutes');
+            $totalUndertimeMinutes = $attendanceToDeduct->sum('undertime_minutes');
             $dailyRate = $employee->daily_rate;
             $basicSalary = $dailyRate * $daysWorked;
             $minuteRate = ($dailyRate / 8) / 60;
-            $absenceDeduction = $dailyRate * $absentDays;
-            $lateDeduction = $minuteRate * $totalLateMinutes;
-            $undertimeDeduction = $minuteRate * $totalUndertimeMinutes;
+            $lateDeduction = round($minuteRate * $totalLateMinutes, 2);
+            $undertimeDeduction = round($minuteRate * $totalUndertimeMinutes, 2);
 
             $monthlySalary = $employee->salary_rate ?? ($employee->position->basic_salary ?? 0);
-            $breakdown = $payrollService->compute($employee, $monthlySalary);
-            $sss = $breakdown['sss']['employee_share'] ?? 0;
-            $philhealth = $breakdown['philhealth']['employee_share'] ?? 0;
-            $pagibig = $breakdown['pagibig']['employee_share'] ?? 0;
-            $tax = $breakdown['tax']['employee_share'] ?? 0;
+            $monthlyBreakdown = $payrollService->compute($employee, $monthlySalary);
+            $sss = $isFirstPay ? ($monthlyBreakdown['sss']['employee_share'] ?? 0) : 0;
+            $philhealth = $isFirstPay ? ($monthlyBreakdown['philhealth']['employee_share'] ?? 0) : 0;
+            $pagibig = $isFirstPay ? ($monthlyBreakdown['pagibig']['employee_share'] ?? 0) : 0;
+            $tax = $isFirstPay ? ($monthlyBreakdown['tax']['employee_share'] ?? 0) : 0;
 
             $loanRepayments = [];
             $loanDeduction = 0.0;
-            $activeLoans = EmployeeLoan::where('employee_id', $employee->employee_id)
-                ->where('status', 'active')
-                ->lockForUpdate()
-                ->get();
+            $activeLoans = $isFirstPay
+                ? EmployeeLoan::where('employee_id', $employee->employee_id)
+                    ->where('status', 'active')
+                    ->lockForUpdate()
+                    ->get()
+                : collect();
 
             foreach ($activeLoans as $loan) {
                 $amount = $loan->nextInstallmentAmount();
@@ -134,7 +148,6 @@ class PayrollController extends Controller
             }
 
             $totalDeductions =
-                $absenceDeduction +
                 $lateDeduction +
                 $undertimeDeduction +
                 $sss +
@@ -163,8 +176,17 @@ class PayrollController extends Controller
             \App\Models\Deduction::firstOrCreate(['deduction_id' => 3], ['deduction_name' => 'Pag-IBIG']);
             \App\Models\Deduction::firstOrCreate(['deduction_id' => 4], ['deduction_name' => 'Tax']);
             \App\Models\Deduction::firstOrCreate(['deduction_id' => 5], ['deduction_name' => 'Loan/Cash Advance']);
+            \App\Models\Deduction::firstOrCreate(['deduction_id' => 7], ['deduction_name' => 'Late']);
+            \App\Models\Deduction::firstOrCreate(['deduction_id' => 8], ['deduction_name' => 'Undertime']);
 
-            foreach ([1 => $sss, 2 => $philhealth, 3 => $pagibig, 4 => $tax] as $deductionId => $amount) {
+            foreach ([
+                1 => $sss,
+                2 => $philhealth,
+                3 => $pagibig,
+                4 => $tax,
+                7 => $lateDeduction,
+                8 => $undertimeDeduction,
+            ] as $deductionId => $amount) {
                 PayrollDeduction::create([
                     'payroll_id' => $payroll->payroll_id,
                     'deduction_id' => $deductionId,
@@ -189,12 +211,72 @@ class PayrollController extends Controller
                 ]);
             }
 
+            $payroll->load('deductions');
+            $breakdown = $this->payslipBreakdown($payroll, $employee, $payrollService);
+            $attendanceDeductions = $this->payslipAttendanceDeductions($payroll, $employee);
+
             return view('user.payslip.payslip', [
                 'employee' => $employee,
-                'payroll' => $payroll->load('deductions'),
+                'payroll' => $payroll,
                 'breakdown' => $breakdown,
+                'attendanceDeductions' => $attendanceDeductions,
             ]);
         });
+    }
+
+    private function payslipBreakdown(Payroll $payroll, Employee $employee, PayrollService $payrollService): array
+    {
+        $monthlySalary = $employee->salary_rate ?? ($employee->position->basic_salary ?? 0);
+        $breakdown = $payrollService->compute($employee, $monthlySalary);
+        $payroll->loadMissing('deductions');
+
+        foreach ([
+            'sss' => 1,
+            'philhealth' => 2,
+            'pagibig' => 3,
+            'tax' => 4,
+        ] as $key => $deductionId) {
+            $deduction = $payroll->deductions->firstWhere('deduction_id', $deductionId);
+            $employeeShare = (float) ($deduction?->deduction_amount ?? 0);
+            $employerShare = $employeeShare > 0
+                ? (float) ($breakdown[$key]['employer_share'] ?? 0)
+                : 0.0;
+
+            $breakdown[$key]['employee_share'] = $employeeShare;
+            $breakdown[$key]['employer_share'] = $employerShare;
+            $breakdown[$key]['total'] = $employeeShare + $employerShare;
+        }
+
+        return $breakdown;
+    }
+
+    private function payslipAttendanceDeductions(Payroll $payroll, Employee $employee): array
+    {
+        $payroll->loadMissing('deductions');
+        $dailyRate = $employee->daily_rate;
+        $minuteRate = ($dailyRate / 8) / 60;
+
+        $late = $payroll->deductions->firstWhere('deduction_id', 7);
+        $undertime = $payroll->deductions->firstWhere('deduction_id', 8);
+
+        $attendanceDeductionsRecorded = $late !== null || $undertime !== null;
+        $absenceAmount = $attendanceDeductionsRecorded
+            ? 0.0
+            : round($dailyRate * $payroll->absent_days, 2);
+        $lateAmount = $late
+            ? (float) $late->deduction_amount
+            : round($minuteRate * $payroll->late_minutes, 2);
+        $undertimeAmount = $undertime
+            ? (float) $undertime->deduction_amount
+            : round($minuteRate * $payroll->undertime_minutes, 2);
+
+        return [
+            'absence' => $absenceAmount,
+            'show_absence' => !$attendanceDeductionsRecorded,
+            'late' => $lateAmount,
+            'undertime' => $undertimeAmount,
+            'total' => $absenceAmount + $lateAmount + $undertimeAmount,
+        ];
     }
 
     // ─────────────────────────────────────────────
@@ -216,11 +298,11 @@ class PayrollController extends Controller
         // Get specific or latest payroll
         $payrollId = $request->query('payroll_id');
         if ($payrollId) {
-            $payroll = Payroll::where('employee_id', $employee->employee_id)
+            $payroll = Payroll::with('deductions')->where('employee_id', $employee->employee_id)
                 ->where('payroll_id', $payrollId)
                 ->first();
         } else {
-            $payroll = Payroll::where('employee_id', $employee->employee_id)
+            $payroll = Payroll::with('deductions')->where('employee_id', $employee->employee_id)
                 ->latest('payroll_period_end')
                 ->first();
         }
@@ -234,10 +316,10 @@ class PayrollController extends Controller
             ]);
         }
 
-        $monthlySalary = $employee->salary_rate ?? ($employee->position->basic_salary ?? 0);
-        $breakdown     = $payrollService->compute($employee, $monthlySalary);
+        $breakdown = $this->payslipBreakdown($payroll, $employee, $payrollService);
+        $attendanceDeductions = $this->payslipAttendanceDeductions($payroll, $employee);
 
-        return view('user.payslip.payslip', compact('employee', 'payroll', 'breakdown'));
+        return view('user.payslip.payslip', compact('employee', 'payroll', 'breakdown', 'attendanceDeductions'));
     }
 
     // ─────────────────────────────────────────────
@@ -246,20 +328,27 @@ class PayrollController extends Controller
     public function payslipPreview(Request $request, PayrollService $payrollService)
     {
         $payrollId = $request->query('payroll_id');
-        $payroll   = Payroll::with('employee')->findOrFail($payrollId);
+        $payroll   = Payroll::with(['employee', 'deductions'])->findOrFail($payrollId);
         $employee  = $payroll->employee;
 
-        $monthlySalary = $employee->salary_rate ?? ($employee->position->basic_salary ?? 0);
-        $breakdown     = $payrollService->compute($employee, $monthlySalary);
+        $breakdown = $this->payslipBreakdown($payroll, $employee, $payrollService);
+        $attendanceDeductions = $this->payslipAttendanceDeductions($payroll, $employee);
 
-        return view('user.payslip.payslip', compact('employee', 'payroll', 'breakdown'));
+        return view('user.payslip.payslip', compact('employee', 'payroll', 'breakdown', 'attendanceDeductions'));
     }
 
 
     public function create(Request $request)
     {
-        $from = $request->input('from', now()->startOfMonth()->toDateString());
-        $to   = $request->input('to', now()->endOfMonth()->toDateString());
+        $today = now();
+        $defaultPeriodStart = $today->day <= 15
+            ? $today->copy()->startOfMonth()
+            : $today->copy()->day(16);
+        $defaultPeriodEnd = $today->day <= 15
+            ? $today->copy()->day(15)
+            : $today->copy()->endOfMonth();
+        $from = $request->input('from', $defaultPeriodStart->toDateString());
+        $to = $request->input('to', $defaultPeriodEnd->toDateString());
 
         $employees = Employee::with(['department', 'position'])->get();
 
@@ -273,23 +362,6 @@ class PayrollController extends Controller
 
         return view('finance admin.payroll.create', compact('employees', 'payrolls', 'from', 'to'));
     }
-
-    // Fixed: added PayrollService injection in the method signature
-    /**
-     * Compute and save semi-monthly payroll for a single employee based on 15/30 cutoff period.
-     * This replaces the daily-rate-based gross pay with a semi-monthly salary basis.
-     * Attendance metrics (days worked, late, undertime, overtime) are restricted to the cutoff period.
-     *
-     * RATIONALE FOR CHANGES:
-     * 1. semiMonthlySalary = Monthly Salary ÷ 2: Standard semi-monthly base earnings for a 15/30 structure.
-     * 2. Derived daily, hourly, and per-minute rates are computed using configured working days per month (22 days)
-     *    and used strictly to calculate attendance deductions (absences, lates, undertime) and overtime pay.
-     * 3. Overtime pay is computed as Overtime Hours × Derived Hourly Rate × 1.25.
-     * 4. Gross Pay = Semi-Monthly Salary - Attendance Deductions + Overtime Pay.
-     * 5. Total Deductions = Government contributions (SSS + PhilHealth + Pag-IBIG) + Tax.
-     * 6. Net Pay = Gross Pay - Total Deductions.
-     * 7. Saved basic_salary in database represents the Semi-Monthly base salary.
-     */
 
     public function history(Request $request)
     {
@@ -391,16 +463,8 @@ class PayrollController extends Controller
 
         // Compute government contributions breakdown (does not alter payroll data)
         $monthlySalary = $employee->salary_rate ?? ($employee->position->basic_salary ?? 0);
-        $breakdown     = $payrollService->compute($employee, $monthlySalary);
-
-        // Attendance deduction sub-totals (derived from stored payroll fields)
-        $dailyRate          = $monthlySalary > 0 ? ($monthlySalary / 22) : 0;
-        $hourlyRate         = $dailyRate / 8;
-        $minuteRate         = $hourlyRate / 60;
-        $absenceDeduction   = $dailyRate  * $payroll->absent_days;
-        $lateDeduction      = $minuteRate * $payroll->late_minutes;
-        $undertimeDeduction = $minuteRate * $payroll->undertime_minutes;
-        $attendanceTotal    = $absenceDeduction + $lateDeduction + $undertimeDeduction;
+        $breakdown = $this->payslipBreakdown($payroll, $employee, $payrollService);
+        $attendanceDeductions = $this->payslipAttendanceDeductions($payroll, $employee);
 
         // Build file name
         $empName       = str_replace(' ', '_', $employee->name);
@@ -414,10 +478,11 @@ class PayrollController extends Controller
             'payroll'            => $payroll,
             'breakdown'          => $breakdown,
             'monthlySalary'      => $monthlySalary,
-            'absenceDeduction'   => $absenceDeduction,
-            'lateDeduction'      => $lateDeduction,
-            'undertimeDeduction' => $undertimeDeduction,
-            'attendanceTotal'    => $attendanceTotal,
+            'absenceDeduction'   => $attendanceDeductions['absence'],
+            'showAbsenceDeduction' => $attendanceDeductions['show_absence'],
+            'lateDeduction'      => $attendanceDeductions['late'],
+            'undertimeDeduction' => $attendanceDeductions['undertime'],
+            'attendanceTotal'    => $attendanceDeductions['total'],
         ])->setPaper('a4', 'portrait');
 
         return $pdf->download($filename);

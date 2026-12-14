@@ -59,10 +59,16 @@ from reimbursement claims and is not currently included in payroll calculations.
 
 Employees can also request interest-free loans or cash advances. HR reviews each request,
 then Finance approves the repayment term and separately records when funds are disbursed.
-Repayments start after disbursement, are deducted in semi-monthly payroll periods, and
-count as paid only when Finance approves payroll. Multiple active loans are allowed, and
-payroll periods cannot overlap or create another loan deduction while a prior loan
-repayment is awaiting payroll approval.
+Payroll runs use two attendance-based periods: the 1st–15th and the 16th through month-end.
+Monthly SSS, PhilHealth, Pag-IBIG, withholding tax, and loan repayments are deducted only
+on the first run of each month. Attendance deductions from the 1st–15th are included in
+that first run; attendance deductions from the 16th through month-end carry into the next
+month's first run. Payroll periods cannot overlap.
+
+Loan repayments start after disbursement, are scheduled once per monthly first-pay run,
+and count as paid only when Finance approves payroll. Multiple active loans are allowed,
+and another loan repayment cannot be generated while a prior repayment is awaiting payroll
+approval.
 
 ## Biometric attendance and appeals
 

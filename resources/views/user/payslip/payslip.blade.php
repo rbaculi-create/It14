@@ -272,6 +272,18 @@
                         <td>₱{{ number_format($breakdown['tax']['employee_share'] ?? 0, 2) }}</td>
                     </tr>
                     <tr>
+                        <td>Late</td>
+                        <td>₱{{ number_format($attendanceDeductions['late'], 2) }}</td>
+                        <td>—</td>
+                        <td>₱{{ number_format($attendanceDeductions['late'], 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td>Undertime</td>
+                        <td>₱{{ number_format($attendanceDeductions['undertime'], 2) }}</td>
+                        <td>—</td>
+                        <td>₱{{ number_format($attendanceDeductions['undertime'], 2) }}</td>
+                    </tr>
+                    <tr>
                         <td>Loan / Cash Advance</td>
                         <td>₱{{ number_format($payroll->deductions->where('deduction_id', 5)->sum('deduction_amount'), 2) }}</td>
                         <td>—</td>
@@ -279,6 +291,13 @@
                     </tr>
                 </tbody>
             </table>
+            <p style="color:#94a3b8; font-size:.8rem;">
+                @if(\Carbon\Carbon::parse($payroll->payroll_period_start)->day === 1)
+                    Monthly contributions, tax, and loan repayments are deducted on this first pay. Late and undertime from the prior month's second half may also be included. Absences reduce attendance-based basic pay and are not deducted again.
+                @else
+                    Monthly contributions, tax, and loan repayments are deducted on the first pay. Late and undertime from this second-half period carry to next month's first pay. Absences reduce this period's attendance-based basic pay.
+                @endif
+            </p>
 
             {{-- Salary Summary --}}
             <div class="summary-grid">

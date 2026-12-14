@@ -18,15 +18,18 @@
                 <span class="subtitle-dot"></span>
                 Active Employees &mdash; All Departments
             </p>
+            <p class="header-subtitle">
+                Use 1–15 and 16–month-end periods. Monthly deductions are taken on the first pay; second-half attendance deductions carry to next month's first pay.
+            </p>
         </div>
         {{-- Period filter form --}}
         <form method="GET" action="{{ route('payroll.index') }}"
               style="display:flex; gap:.6rem; align-items:center; flex-wrap:wrap;">
             <label style="font-size:.8rem; font-weight:600; color:#64748b;">Period:</label>
-            <input type="date" name="from" value="{{ request('from', now()->startOfMonth()->toDateString()) }}"
+            <input type="date" name="from" value="{{ $from }}"
                    class="form-input" style="padding:.35rem .6rem; font-size:.82rem; width:140px;">
             <span style="font-size:.8rem; color:#94a3b8;">to</span>
-            <input type="date" name="to" value="{{ request('to', now()->endOfMonth()->toDateString()) }}"
+            <input type="date" name="to" value="{{ $to }}"
                    class="form-input" style="padding:.35rem .6rem; font-size:.82rem; width:140px;">
             <button type="submit" class="btn-primary" style="padding:.38rem .9rem; font-size:.82rem;">
                 <i data-lucide="refresh-cw" class="h-4 w-4"></i> Load
@@ -122,8 +125,8 @@
                     $name  = trim($emp->first_name . ' ' . $emp->last_name);
                     $dept  = $emp->department?->department_name ?? '—';
                     $init  = strtoupper(substr($name, 0, 1));
-                    $fromVal = request('from', now()->startOfMonth()->toDateString());
-                    $toVal   = request('to', now()->endOfMonth()->toDateString());
+                    $fromVal = $from;
+                    $toVal = $to;
                     $period= $payroll
                            ? date('M d', strtotime($payroll->payroll_period_start)) . ' – ' . date('M d, Y', strtotime($payroll->payroll_period_end))
                            : date('M d', strtotime($fromVal)) . ' – ' . date('M d, Y', strtotime($toVal));

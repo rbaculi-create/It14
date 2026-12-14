@@ -159,7 +159,7 @@ test('loan requests require HR and Finance approval and can coexist as active lo
         ->assertSee('₱1,000.00');
 });
 
-test('approved loan installments are deducted per semi-monthly payroll and counted when payroll is approved', function () {
+test('approved loan installments are deducted once per month on the first payroll and counted when approved', function () {
     seedZeroLoanPayrollContributions();
     [, $employee] = makeLoanWorkflowEmployee();
     $payrollAdmin = makeLoanWorkflowReviewer('admin', 'payroll-admin@example.test');
@@ -177,8 +177,10 @@ test('approved loan installments are deducted per semi-monthly payroll and count
 
     $periods = [
         ['2026-01-01', '2026-01-15', '333.33'],
-        ['2026-01-16', '2026-01-31', '333.33'],
-        ['2026-02-01', '2026-02-15', '333.34'],
+        ['2026-01-16', '2026-01-31', null],
+        ['2026-02-01', '2026-02-15', '333.33'],
+        ['2026-02-16', '2026-02-28', null],
+        ['2026-03-01', '2026-03-15', '333.34'],
     ];
 
     foreach ($periods as $index => [$from, $to, $amount]) {
@@ -191,17 +193,28 @@ test('approved loan installments are deducted per semi-monthly payroll and count
 
         $response->assertOk();
         $payroll = Payroll::latest('payroll_id')->firstOrFail();
-        $this->assertDatabaseHas('payroll_deduction', [
-            'payroll_id' => $payroll->payroll_id,
-            'deduction_id' => 5,
-            'deduction_amount' => $amount,
-        ]);
-        $this->assertDatabaseHas('loan_repayments', [
-            'employee_loan_id' => $loan->id,
-            'payroll_id' => $payroll->payroll_id,
-            'amount' => $amount,
-            'status' => 'pending',
-        ]);
+        if ($amount !== null) {
+            $this->assertDatabaseHas('payroll_deduction', [
+                'payroll_id' => $payroll->payroll_id,
+                'deduction_id' => 5,
+                'deduction_amount' => $amount,
+            ]);
+            $this->assertDatabaseHas('loan_repayments', [
+                'employee_loan_id' => $loan->id,
+                'payroll_id' => $payroll->payroll_id,
+                'amount' => $amount,
+                'status' => 'pending',
+            ]);
+        } else {
+            $this->assertDatabaseMissing('payroll_deduction', [
+                'payroll_id' => $payroll->payroll_id,
+                'deduction_id' => 5,
+            ]);
+            $this->assertDatabaseMissing('loan_repayments', [
+                'employee_loan_id' => $loan->id,
+                'payroll_id' => $payroll->payroll_id,
+            ]);
+        }
 
         if ($index === 0) {
             $this->actingAs($financeUser)
@@ -302,11 +315,25 @@ test('loan deductions start only after Finance records disbursement', function (
         ->assertOk();
 
     $secondPayroll = Payroll::latest('payroll_id')->firstOrFail();
-    $this->assertDatabaseHas('payroll_deduction', [
+    $this->assertDatabaseMissing('payroll_deduction', [
         'payroll_id' => $secondPayroll->payroll_id,
         'deduction_id' => 5,
-        'deduction_amount' => '500.00',
     ]);
     $this->assertNotNull($loan->fresh()->disbursed_at);
     $this->assertSame($financeUser->id, $loan->fresh()->disbursed_by);
+
+    $this->actingAs($payrollAdmin)
+        ->post(route('payroll.run', [
+            'employee' => $employee->employee_id,
+            'from' => '2026-04-01',
+            'to' => '2026-04-15',
+        ]))
+        ->assertOk();
+
+    $aprilPayroll = Payroll::latest('payroll_id')->firstOrFail();
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $aprilPayroll->payroll_id,
+        'deduction_id' => 5,
+        'deduction_amount' => '500.00',
+    ]);
 });

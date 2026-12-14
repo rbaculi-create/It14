@@ -121,7 +121,7 @@ test('payroll run creates payroll record and deductions in database', function (
         ->post(route('payroll.run', [
             'employee' => $employee->employee_id,
             'from' => '2026-05-01',
-            'to' => '2026-05-31',
+            'to' => '2026-05-15',
         ]));
 
     // Assert
@@ -151,4 +151,175 @@ test('payroll run creates payroll record and deductions in database', function (
         'deduction_id' => 4, // Tax
         'deduction_amount' => 750.00,
     ]);
+});
+
+test('monthly deductions run once on first pay and second-half attendance deductions carry to next first pay', function () {
+    Sss::create([
+        'sss_range_from' => 0,
+        'sss_range_to' => 9999999,
+        'monthly_salary_credit' => 15000,
+        'employee_share' => 675,
+        'employer_share' => 1425,
+        'total_contribution' => 2100,
+    ]);
+    Philhealth::create([
+        'salary_from' => 0,
+        'salary_to' => 9999999,
+        'contribution_rate' => 4,
+    ]);
+    Pagibig::create([
+        'salary_from' => 0,
+        'salary_to' => 9999999,
+        'employee_rate' => 2,
+        'employer_rate' => 2,
+        'maximum_contribution' => 100,
+    ]);
+    Tax::create([
+        'salary_from' => 0,
+        'salary_to' => 9999999,
+        'base_tax' => 0,
+        'tax_rate' => 15,
+    ]);
+
+    $employee = Employee::create([
+        'first_name' => 'Jordan',
+        'last_name' => 'Test',
+        'salary_rate' => 15000,
+    ]);
+    $payrollAdmin = \App\Models\User::create([
+        'name' => 'Payroll Admin',
+        'email' => 'semi-monthly-payroll@example.test',
+        'password' => bcrypt('password'),
+        'role' => 'admin',
+    ]);
+    $financeAdmin = \App\Models\User::create([
+        'name' => 'Finance Admin',
+        'email' => 'semi-monthly-finance@example.test',
+        'password' => bcrypt('password'),
+        'role' => 'finance_admin',
+    ]);
+    $loan = \App\Models\EmployeeLoan::create([
+        'employee_id' => $employee->employee_id,
+        'loan_type' => 'loan',
+        'requested_amount' => 600,
+        'requested_installments' => 3,
+        'approved_installments' => 3,
+        'status' => 'active',
+    ]);
+
+    foreach ([
+        ['2026-01-05', 'Absent', 0, 0],
+        ['2026-01-20', 'Absent', 0, 0],
+        ['2026-01-21', 'Present', 30, 15],
+        ['2026-01-25', 'Day Off', 0, 0],
+        ['2026-02-05', 'Absent', 0, 0],
+    ] as [$date, $status, $lateMinutes, $undertimeMinutes]) {
+        \App\Models\Attendance::create([
+            'employee_id' => $employee->employee_id,
+            'date' => $date,
+            'status' => $status,
+            'late_minutes' => $lateMinutes,
+            'undertime_minutes' => $undertimeMinutes,
+            'overtime_hours' => 0,
+            'total_hours' => 0,
+        ]);
+    }
+
+    $runPayroll = function (string $from, string $to) use ($employee, $payrollAdmin) {
+        return $this->actingAs($payrollAdmin)
+            ->post(route('payroll.run', [
+                'employee' => $employee->employee_id,
+                'from' => $from,
+                'to' => $to,
+            ]))
+            ->assertOk();
+    };
+
+    $runPayroll('2026-01-01', '2026-01-15');
+    $januaryFirst = \App\Models\Payroll::latest('payroll_id')->firstOrFail();
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $januaryFirst->payroll_id,
+        'deduction_id' => 1,
+        'deduction_amount' => 675,
+    ]);
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $januaryFirst->payroll_id,
+        'deduction_id' => 5,
+        'deduction_amount' => 200,
+    ]);
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $januaryFirst->payroll_id,
+        'deduction_id' => 6,
+        'deduction_amount' => 681.82,
+    ]);
+
+    $this->actingAs($financeAdmin)
+        ->post(route('finance_admin.payroll.approve', $januaryFirst))
+        ->assertRedirect();
+
+    $runPayroll('2026-01-16', '2026-01-31');
+    $januarySecond = \App\Models\Payroll::latest('payroll_id')->firstOrFail();
+    foreach ([1, 2, 3, 4, 6, 7, 8] as $deductionId) {
+        $this->assertDatabaseHas('payroll_deduction', [
+            'payroll_id' => $januarySecond->payroll_id,
+            'deduction_id' => $deductionId,
+            'deduction_amount' => 0,
+        ]);
+    }
+    $this->assertDatabaseMissing('payroll_deduction', [
+        'payroll_id' => $januarySecond->payroll_id,
+        'deduction_id' => 5,
+    ]);
+    $this->assertSame(0.0, (float) $januarySecond->total_deductions);
+
+    $this->actingAs($financeAdmin)
+        ->post(route('finance_admin.payroll.approve', $januarySecond))
+        ->assertRedirect();
+
+    $runPayroll('2026-02-01', '2026-02-15');
+    $februaryFirst = \App\Models\Payroll::latest('payroll_id')->firstOrFail();
+    $minuteRate = (681.82 / 8) / 60;
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $februaryFirst->payroll_id,
+        'deduction_id' => 5,
+        'deduction_amount' => 200,
+    ]);
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $februaryFirst->payroll_id,
+        'deduction_id' => 6,
+        'deduction_amount' => 1363.64,
+    ]);
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $februaryFirst->payroll_id,
+        'deduction_id' => 7,
+        'deduction_amount' => round($minuteRate * 30, 2),
+    ]);
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $februaryFirst->payroll_id,
+        'deduction_id' => 8,
+        'deduction_amount' => round($minuteRate * 15, 2),
+    ]);
+    $this->assertSame(2, \App\Models\LoanRepayment::where('employee_loan_id', $loan->id)->count());
+});
+
+test('payroll periods must match one of the two monthly cutoffs', function () {
+    $employee = Employee::create([
+        'first_name' => 'Casey',
+        'last_name' => 'Test',
+        'salary_rate' => 15000,
+    ]);
+    $admin = \App\Models\User::create([
+        'name' => 'Payroll Admin',
+        'email' => 'payroll-cutoff@example.test',
+        'password' => bcrypt('password'),
+        'role' => 'admin',
+    ]);
+
+    $this->actingAs($admin)
+        ->post(route('payroll.run', [
+            'employee' => $employee->employee_id,
+            'from' => '2026-05-01',
+            'to' => '2026-05-31',
+        ]))
+        ->assertStatus(422);
 });
