@@ -61,6 +61,19 @@
     </div>
 
     <div class="settings-content">
+        @if (session('success'))
+            <div class="form-card" role="status">{{ session('success') }}</div>
+        @endif
+        @if ($errors->any())
+            <div class="form-card" role="alert">
+                <ul>
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <!-- General Tab Content -->
         <div id="general-tab" class="tab-pane active">
             <div class="form-grid-settings">
@@ -68,21 +81,22 @@
                     <div class="form-section-header">
                         <h3>Personal Details</h3>
                     </div>
-                    <form action="#" method="POST" class="form-group-stack">
+                    <form action="{{ route('profile.update') }}" method="POST" id="profile-update-form" class="form-group-stack">
                         @csrf
+                        @method('PUT')
                         <div class="form-row-2">
                             <div class="form-group">
                                 <label class="form-label">First Name</label>
-                                <input type="text" name="first_name" class="form-input" value="{{ explode(' ', Auth::user()->name)[0] }}">
+                                <input type="text" name="first_name" class="form-input" value="{{ old('first_name', Auth::user()->employee?->first_name ?? explode(' ', Auth::user()->name)[0]) }}" required>
                             </div>
                             <div class="form-group">
                                 <label class="form-label">Last Name</label>
-                                <input type="text" name="last_name" class="form-input" value="{{ count(explode(' ', Auth::user()->name)) > 1 ? implode(' ', array_slice(explode(' ', Auth::user()->name), 1)) : '' }}">
+                                <input type="text" name="last_name" class="form-input" value="{{ old('last_name', Auth::user()->employee?->last_name ?? (count(explode(' ', Auth::user()->name)) > 1 ? implode(' ', array_slice(explode(' ', Auth::user()->name), 1)) : '')) }}" required>
                             </div>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Email Address</label>
-                            <input type="email" name="email" class="form-input" value="{{ Auth::user()->email }}">
+                            <input type="email" name="email" class="form-input" value="{{ old('email', Auth::user()->email) }}" required>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Employee ID</label>
@@ -100,7 +114,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">Biography</label>
-                        <textarea class="form-textarea" placeholder="Write a short bio...">Employee at VIA Architects Associates.</textarea>
+                        <textarea name="bio" form="profile-update-form" class="form-textarea" maxlength="2000" placeholder="Write a short bio...">{{ old('bio', Auth::user()->bio) }}</textarea>
                     </div>
                 </div>
             </div>
@@ -113,19 +127,20 @@
                     <div class="form-section-header">
                         <h3>Update Password</h3>
                     </div>
-                    <form action="#" method="POST" class="form-group-stack">
+                    <form action="{{ route('profile.password.update') }}" method="POST" class="form-group-stack">
                         @csrf
+                        @method('PUT')
                         <div class="form-group">
                             <label class="form-label">Current Password</label>
-                            <input type="password" name="current_password" class="form-input" placeholder="••••••••">
+                            <input type="password" name="current_password" autocomplete="current-password" class="form-input" placeholder="••••••••" required>
                         </div>
                         <div class="form-group">
                             <label class="form-label">New Password</label>
-                            <input type="password" name="password" class="form-input" placeholder="••••••••">
+                            <input type="password" name="password" autocomplete="new-password" class="form-input" placeholder="8-16 characters, upper/lowercase, number and symbol" required>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Confirm New Password</label>
-                            <input type="password" name="password_confirmation" class="form-input" placeholder="••••••••">
+                            <input type="password" name="password_confirmation" autocomplete="new-password" class="form-input" placeholder="••••••••" required>
                         </div>
                         <div class="form-actions-inline">
                             <button type="submit" class="btn-primary">Reset Password</button>

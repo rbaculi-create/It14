@@ -187,6 +187,10 @@ Route::middleware(['auth'])->group(function () {
         }
         return view('user.settings.index');
     })->name('profile.settings');
+    Route::put('/profile/settings', [App\Http\Controllers\ProfileController::class, 'update'])
+        ->name('profile.update');
+    Route::put('/profile/password', [App\Http\Controllers\ProfileController::class, 'updatePassword'])
+        ->name('profile.password.update');
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {
