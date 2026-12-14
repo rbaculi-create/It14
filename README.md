@@ -54,8 +54,8 @@ administrator for the final decision. Receipts are stored on Laravel's private l
 disk and downloaded only by the employee who filed the claim or authorized administrators.
 There is no per-claim amount cap configured.
 
-Employee profiles can also store a monthly allowance amount. This profile amount is separate
-from reimbursement claims and is not currently included in payroll calculations.
+Employee profiles can also store a monthly allowance amount, separate from reimbursement
+claims. Its payroll treatment is described below.
 
 Employees can also request interest-free loans or cash advances. HR reviews each request,
 then Finance approves the repayment term and separately records when funds are disbursed.
@@ -64,6 +64,8 @@ Monthly SSS, PhilHealth, Pag-IBIG, withholding tax, and loan repayments are dedu
 on the first run of each month. Late and undertime deductions from the 1st–15th are included
 in that first run; late and undertime from the 16th through month-end carry into the next
 month's first run. Absences reduce attendance-based basic pay and are not deducted separately.
+Monthly employee allowances are paid half on each run and included in withholding-tax
+calculations, but are excluded from SSS, PhilHealth, and Pag-IBIG contribution bases.
 Payroll periods cannot overlap.
 
 Loan repayments start after disbursement, are scheduled once per monthly first-pay run,

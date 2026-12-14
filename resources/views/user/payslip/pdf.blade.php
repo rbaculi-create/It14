@@ -197,7 +197,8 @@
                     </thead>
                     <tbody>
                         <tr><td>Basic Salary (Attendance-Based)</td><td class="r">&#8369;{{ number_format($payroll->basic_salary, 2) }}</td></tr>
-                        <tr class="even"><td>Overtime Pay</td><td class="r">&#8369;{{ number_format($payroll->overtime_pay, 2) }}</td></tr>
+                        <tr class="even"><td>Monthly Allowance (This Pay)</td><td class="r">&#8369;{{ number_format($payroll->allowance_amount, 2) }}</td></tr>
+                        <tr><td>Overtime Pay</td><td class="r">&#8369;{{ number_format($payroll->overtime_pay, 2) }}</td></tr>
                         <tr class="tot"><td>Gross Pay</td><td class="r blue">&#8369;{{ number_format($payroll->gross_pay, 2) }}</td></tr>
                     </tbody>
                 </table>
@@ -221,6 +222,7 @@
                     @else
                         Monthly contributions, tax, and loan repayments are deducted on the first pay. Attendance deductions from this second-half period are carried to next month's first pay.
                     @endif
+                    Monthly allowances are paid half per run and included in withholding-tax calculations, but not contribution bases.
                 </div>
             </td>
         </tr>

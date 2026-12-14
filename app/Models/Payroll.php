@@ -18,6 +18,7 @@ class Payroll extends Model
 
         // Earnings
         'basic_salary',
+        'allowance_amount',
         'overtime_pay',
         'gross_pay',
 

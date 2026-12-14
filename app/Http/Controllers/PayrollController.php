@@ -124,7 +124,16 @@ class PayrollController extends Controller
             $undertimeDeduction = round($minuteRate * $totalUndertimeMinutes, 2);
 
             $monthlySalary = $employee->salary_rate ?? ($employee->position->basic_salary ?? 0);
-            $monthlyBreakdown = $payrollService->compute($employee, $monthlySalary);
+            $monthlyAllowance = max(0, (float) ($employee->monthly_allowance ?? 0));
+            $firstPayAllowance = round($monthlyAllowance / 2, 2);
+            $allowanceAmount = $isFirstPay
+                ? $firstPayAllowance
+                : round($monthlyAllowance - $firstPayAllowance, 2);
+            $monthlyBreakdown = $payrollService->compute(
+                $employee,
+                $monthlySalary,
+                $monthlySalary + $monthlyAllowance
+            );
             $sss = $isFirstPay ? ($monthlyBreakdown['sss']['employee_share'] ?? 0) : 0;
             $philhealth = $isFirstPay ? ($monthlyBreakdown['philhealth']['employee_share'] ?? 0) : 0;
             $pagibig = $isFirstPay ? ($monthlyBreakdown['pagibig']['employee_share'] ?? 0) : 0;
@@ -156,7 +165,7 @@ class PayrollController extends Controller
                 $tax +
                 $loanDeduction;
 
-            $grossPay = $basicSalary;
+            $grossPay = $basicSalary + $allowanceAmount;
             $netPay = $grossPay - $totalDeductions;
 
             $payroll = Payroll::create([
@@ -165,6 +174,7 @@ class PayrollController extends Controller
                 'payroll_period_end' => $to,
                 'payroll_date' => now(),
                 'basic_salary' => $basicSalary,
+                'allowance_amount' => $allowanceAmount,
                 'overtime_pay' => 0,
                 'gross_pay' => $grossPay,
                 'total_deductions' => $totalDeductions,

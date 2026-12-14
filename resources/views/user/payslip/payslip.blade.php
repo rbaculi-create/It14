@@ -235,6 +235,24 @@
                 </tbody>
             </table>
 
+            <h2 class="section-title">Payroll Earnings</h2>
+            <table class="payroll-table">
+                <tbody>
+                    <tr>
+                        <td>Attendance-Based Basic Pay</td>
+                        <td>₱{{ number_format($payroll->basic_salary, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td>Monthly Allowance (This Pay)</td>
+                        <td>₱{{ number_format($payroll->allowance_amount, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <th>Gross Pay</th>
+                        <th>₱{{ number_format($payroll->gross_pay, 2) }}</th>
+                    </tr>
+                </tbody>
+            </table>
+
             {{-- Government Contributions --}}
             <h2 class="section-title">Government Contributions & Payroll Deductions</h2>
             <table class="payroll-table">
@@ -297,6 +315,7 @@
                 @else
                     Monthly contributions, tax, and loan repayments are deducted on the first pay. Late and undertime from this second-half period carry to next month's first pay. Absences reduce this period's attendance-based basic pay.
                 @endif
+                Monthly allowances are paid half per run and included in withholding-tax calculations, but not contribution bases.
             </p>
 
             {{-- Salary Summary --}}

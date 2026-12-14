@@ -10,7 +10,7 @@ use App\Models\Tax;
 
 class PayrollService
 {
-    public function compute(Employee $employee, $monthlySalary)
+    public function compute(Employee $employee, $monthlySalary, ?float $taxableMonthlySalary = null)
     {
         // 1. SSS Calculation
         $sssRecord = Sss::where('sss_range_from', '<=', $monthlySalary)
@@ -55,8 +55,9 @@ class PayrollService
         $pagibigEmployerShare = min($monthlySalary * ($pagibigEmployerRate / 100), $maxContribution);
 
         // 4. Tax Calculation (Withholding Tax)
-        $taxRecord = Tax::where('salary_from', '<=', $monthlySalary)
-            ->where('salary_to', '>=', $monthlySalary)
+        $taxableMonthlySalary ??= (float) $monthlySalary;
+        $taxRecord = Tax::where('salary_from', '<=', $taxableMonthlySalary)
+            ->where('salary_to', '>=', $taxableMonthlySalary)
             ->first();
 
         if (!$taxRecord) {
@@ -67,7 +68,7 @@ class PayrollService
         $taxRate = $taxRecord ? (float)$taxRecord->tax_rate : 0.0;
         $excessOf = $taxRecord ? (float)$taxRecord->salary_from : 0.0;
 
-        $withholdingTax = $baseTax + (($monthlySalary - $excessOf) * ($taxRate / 100));
+        $withholdingTax = round($baseTax + (($taxableMonthlySalary - $excessOf) * ($taxRate / 100)), 2);
         if ($withholdingTax < 0) {
             $withholdingTax = 0.0;
         }

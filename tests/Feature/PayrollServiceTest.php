@@ -153,6 +153,102 @@ test('payroll run creates payroll record and deductions in database', function (
     ]);
 });
 
+test('monthly allowance is split between payroll runs and affects withholding tax only', function () {
+    Sss::create([
+        'sss_range_from' => 0,
+        'sss_range_to' => 999999,
+        'monthly_salary_credit' => 15000,
+        'employee_share' => 675,
+        'employer_share' => 1425,
+        'total_contribution' => 2100,
+    ]);
+    Philhealth::create([
+        'salary_from' => 0,
+        'salary_to' => 999999,
+        'contribution_rate' => 4,
+    ]);
+    Pagibig::create([
+        'salary_from' => 0,
+        'salary_to' => 999999,
+        'employee_rate' => 2,
+        'employer_rate' => 2,
+        'maximum_contribution' => 100,
+    ]);
+    Tax::create([
+        'salary_from' => 10000,
+        'salary_to' => 999999,
+        'base_tax' => 0,
+        'tax_rate' => 15,
+    ]);
+
+    $employee = Employee::create([
+        'first_name' => 'Taylor',
+        'last_name' => 'Allowance',
+        'salary_rate' => 15000,
+        'monthly_allowance' => 4001.01,
+    ]);
+    $admin = \App\Models\User::create([
+        'name' => 'Payroll Admin',
+        'email' => 'allowance-payroll@example.test',
+        'password' => bcrypt('password'),
+        'role' => 'admin',
+    ]);
+
+    $runPayroll = function (string $from, string $to) use ($employee, $admin) {
+        return $this->actingAs($admin)
+            ->post(route('payroll.run', [
+                'employee' => $employee->employee_id,
+                'from' => $from,
+                'to' => $to,
+            ]))
+            ->assertOk()
+            ->assertSee('Monthly Allowance (This Pay)');
+    };
+
+    $runPayroll('2026-03-01', '2026-03-15')
+        ->assertSee('2,000.51');
+    $firstPayroll = \App\Models\Payroll::latest('payroll_id')->firstOrFail();
+    $this->assertDatabaseHas('payroll', [
+        'payroll_id' => $firstPayroll->payroll_id,
+        'allowance_amount' => 2000.51,
+        'gross_pay' => 2000.51,
+    ]);
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $firstPayroll->payroll_id,
+        'deduction_id' => 1,
+        'deduction_amount' => 675,
+    ]);
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $firstPayroll->payroll_id,
+        'deduction_id' => 2,
+        'deduction_amount' => 300,
+    ]);
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $firstPayroll->payroll_id,
+        'deduction_id' => 3,
+        'deduction_amount' => 100,
+    ]);
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $firstPayroll->payroll_id,
+        'deduction_id' => 4,
+        'deduction_amount' => 1350.15,
+    ]);
+
+    $runPayroll('2026-03-16', '2026-03-31')
+        ->assertSee('2,000.50');
+    $secondPayroll = \App\Models\Payroll::latest('payroll_id')->firstOrFail();
+    $this->assertDatabaseHas('payroll', [
+        'payroll_id' => $secondPayroll->payroll_id,
+        'allowance_amount' => 2000.50,
+        'gross_pay' => 2000.50,
+    ]);
+    $this->assertDatabaseHas('payroll_deduction', [
+        'payroll_id' => $secondPayroll->payroll_id,
+        'deduction_id' => 4,
+        'deduction_amount' => 0,
+    ]);
+});
+
 test('monthly deductions run once, absences reduce basic pay, and second-half late and undertime carry to next first pay', function () {
     Sss::create([
         'sss_range_from' => 0,
