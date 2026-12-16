@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Hash;
 
 class Superadmin extends Authenticatable
 {
-    protected $table = 'Superadmin';
+    protected $table = 'superadmin';
     protected $primaryKey = 'superadmin_id';
 
     protected $fillable = [

@@ -11,7 +11,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        Schema::create('Superadmin', function (Blueprint $table) {
+        Schema::create('superadmin', function (Blueprint $table) {
 
             $table->id('superadmin_id');
             $table->string('username')->unique();
@@ -27,6 +27,6 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        Schema::dropIfExists('Superadmin');
+        Schema::dropIfExists('superadmin');
     }
 };
