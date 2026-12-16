@@ -41,7 +41,7 @@
             <a href="{{ route('attendance.template', ['format' => 'csv']) }}">Download CSV template</a>
             <a href="{{ route('attendance.template', ['format' => 'xlsx']) }}">Download Excel template</a>
         </div>
-        <form action="{{ route('attendance.import') }}" method="POST" enctype="multipart/form-data">
+        <form action="{{ route('attendance.import') }}" method="POST" enctype="multipart/form-data" onsubmit="return confirm('Are you sure to proceed?')">
             @csrf
             <label for="biometric-file">Biometric export (.csv or .xlsx)</label>
             <input id="biometric-file" type="file" name="file" accept=".csv,.xlsx" required>
@@ -181,7 +181,8 @@
 
         <form class="modal-form"
               action="{{ route('attendance.store') }}"
-              method="POST">
+              method="POST"
+              onsubmit="return confirm('Are you sure to proceed?')">
 
             @csrf
 

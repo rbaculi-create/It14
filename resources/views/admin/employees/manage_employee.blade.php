@@ -374,7 +374,7 @@
                 </button>
             </div>
 
-            <form id="edit-form" method="POST" enctype="multipart/form-data" class="employee-form" style="margin: 0;">
+            <form id="edit-form" method="POST" enctype="multipart/form-data" class="employee-form" style="margin: 0;" onsubmit="return confirm('Are you sure to proceed?')">
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="db_id" id="edit_db_id">

@@ -71,7 +71,7 @@
             <h3 class="modal-title">Add Department</h3>
             <button class="btn-close" onclick="closeModal()"><i data-lucide="x"></i></button>
         </div>
-        <form class="modal-form" action="{{ route('department.store') }}" method="POST">
+        <form class="modal-form" action="{{ route('department.store') }}" method="POST" onsubmit="return confirm('Are you sure to proceed?')">
             @csrf
             <div class="form-group">
                 <label>Department Code <span class="required">*</span></label>

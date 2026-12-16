@@ -40,7 +40,7 @@
         });
             </script>
         @endif
-        <form action="{{ route('employees.store') }}" method="POST" enctype="multipart/form-data" class="employee-form">
+        <form action="{{ route('employees.store') }}" method="POST" enctype="multipart/form-data" class="employee-form" onsubmit="return confirm('Are you sure to proceed?')">
             @csrf
 
             <div style="display: flex; flex-direction: column; gap: 2rem;">
