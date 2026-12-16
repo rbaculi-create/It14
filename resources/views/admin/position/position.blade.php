@@ -81,7 +81,7 @@
             <h3 class="modal-title">Add Position</h3>
             <button class="btn-close" onclick="closeModal()"><i data-lucide="x"></i></button>
         </div>
-        <form class="modal-form" action="{{ route('position.store') }}" method="POST">
+        <form class="modal-form" action="{{ route('position.store') }}" method="POST" onsubmit="return confirm('Are you sure to proceed?')">
             @csrf
             <div class="form-row">
                 <div class="form-group">
