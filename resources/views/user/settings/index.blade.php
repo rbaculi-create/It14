@@ -87,11 +87,11 @@
                         <div class="form-row-2">
                             <div class="form-group">
                                 <label class="form-label">First Name</label>
-                                <input type="text" name="first_name" class="form-input" value="{{ old('first_name', Auth::user()->employee?->first_name ?? explode(' ', Auth::user()->name)[0]) }}" required>
+                                <input type="text" name="first_name" class="form-input" value="{{ old('first_name', Auth::user()->employee?->first_name ?? Auth::user()->profile_first_name) }}" required>
                             </div>
                             <div class="form-group">
                                 <label class="form-label">Last Name</label>
-                                <input type="text" name="last_name" class="form-input" value="{{ old('last_name', Auth::user()->employee?->last_name ?? (count(explode(' ', Auth::user()->name)) > 1 ? implode(' ', array_slice(explode(' ', Auth::user()->name), 1)) : '')) }}" required>
+                                <input type="text" name="last_name" class="form-input" value="{{ old('last_name', Auth::user()->employee?->last_name ?? Auth::user()->profile_last_name) }}" required>
                             </div>
                         </div>
                         <div class="form-group">

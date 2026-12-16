@@ -66,6 +66,22 @@ class User extends Authenticatable
         ];
     }
 
+    public function getProfileFirstNameAttribute(): string
+    {
+        $name = trim((string) $this->name);
+        $lastSpace = strrpos($name, ' ');
+
+        return $lastSpace === false ? $name : substr($name, 0, $lastSpace);
+    }
+
+    public function getProfileLastNameAttribute(): string
+    {
+        $name = trim((string) $this->name);
+        $lastSpace = strrpos($name, ' ');
+
+        return $lastSpace === false ? '' : substr($name, $lastSpace + 1);
+    }
+
     /**
      * Get the employee record associated with the user.
      */

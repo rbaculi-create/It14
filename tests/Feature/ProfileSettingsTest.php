@@ -60,6 +60,27 @@ test('admin profile settings form uses the working profile and password endpoint
         ->assertSee('name="bio"', false);
 });
 
+test('admin profile form keeps compound first name together after saving', function () {
+    $admin = User::factory()->create([
+        'role' => 'admin',
+        'name' => 'Rey Jhoniel Baculi',
+    ]);
+
+    $this->actingAs($admin)
+        ->put(route('profile.update'), [
+            'first_name' => 'Rey Jhoniel',
+            'last_name' => 'Baculi',
+            'email' => $admin->email,
+            'bio' => 'Main admin',
+        ])
+        ->assertRedirect(route('profile.settings'));
+
+    $this->get(route('profile.settings'))
+        ->assertOk()
+        ->assertSee('value="Rey Jhoniel"', false)
+        ->assertSee('value="Baculi"', false);
+});
+
 test('profile update rejects an email address used by another account', function () {
     $user = User::factory()->create(['role' => 'employee']);
     $other = User::factory()->create(['email' => 'already-used@example.test']);
