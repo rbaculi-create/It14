@@ -17,9 +17,9 @@ class PayrollService
             ->where('sss_range_to', '>=', $monthlySalary)
             ->first();
 
-        if (!$sssRecord) {
-            $sssRecord = Sss::orderBy('sss_range_from', 'desc')->first();
-        }
+        $sssRecord ??= Sss::where('sss_range_from', '<=', $monthlySalary)
+            ->orderBy('sss_range_from', 'desc')
+            ->first();
 
         $sssEmployeeShare = $sssRecord ? (float)$sssRecord->employee_share : 0.0;
         $sssEmployerShare = $sssRecord ? (float)$sssRecord->employer_share : 0.0;
@@ -33,10 +33,13 @@ class PayrollService
             $philhealthRecord = Philhealth::orderBy('salary_from', 'desc')->first();
         }
 
-        $philhealthRate = $philhealthRecord ? (float)$philhealthRecord->contribution_rate : 0.0;
-        $totalPhilhealth = $monthlySalary * ($philhealthRate / 100);
-        $philhealthEmployeeShare = $totalPhilhealth / 2;
-        $philhealthEmployerShare = $totalPhilhealth / 2;
+        $philhealthRate = $philhealthRecord ? (float) $philhealthRecord->contribution_rate : 0.0;
+        $philhealthFloor = $philhealthRecord ? (float) $philhealthRecord->salary_from : 0.0;
+        $philhealthCeiling = $philhealthRecord ? (float) $philhealthRecord->salary_to : (float) $monthlySalary;
+        $philhealthSalary = min(max((float) $monthlySalary, $philhealthFloor), $philhealthCeiling);
+        $totalPhilhealth = round($philhealthSalary * ($philhealthRate / 100), 2);
+        $philhealthEmployeeShare = round($totalPhilhealth / 2, 2);
+        $philhealthEmployerShare = $totalPhilhealth - $philhealthEmployeeShare;
 
         // 3. Pag-IBIG (HDMF) Calculation
         $pagibigRecord = Pagibig::where('salary_from', '<=', $monthlySalary)
@@ -51,8 +54,8 @@ class PayrollService
         $pagibigEmployerRate = $pagibigRecord ? (float)$pagibigRecord->employer_rate : 0.0;
         $maxContribution = $pagibigRecord ? (float)$pagibigRecord->maximum_contribution : 100.0;
 
-        $pagibigEmployeeShare = min($monthlySalary * ($pagibigEmpRate / 100), $maxContribution);
-        $pagibigEmployerShare = min($monthlySalary * ($pagibigEmployerRate / 100), $maxContribution);
+        $pagibigEmployeeShare = round(min($monthlySalary * ($pagibigEmpRate / 100), $maxContribution), 2);
+        $pagibigEmployerShare = round(min($monthlySalary * ($pagibigEmployerRate / 100), $maxContribution), 2);
 
         // 4. Tax Calculation (Withholding Tax)
         $taxableMonthlySalary ??= (float) $monthlySalary;

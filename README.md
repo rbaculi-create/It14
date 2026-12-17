@@ -92,6 +92,22 @@ Monthly employee allowances are paid half on each run and included in withholdin
 calculations, but are excluded from SSS, PhilHealth, and Pag-IBIG contribution bases.
 Payroll periods cannot overlap.
 
+Government contribution brackets are maintained by `GovernmentContributionSeeder`.
+It replaces the existing SSS, PhilHealth, Pag-IBIG, and withholding-tax bracket rows
+with the statutory schedule currently configured in the application. Back up the
+production database before running it:
+
+```sh
+php artisan db:seed --class=GovernmentContributionSeeder --force
+```
+
+This only affects future payroll calculations; deductions saved on existing payroll
+records are snapshots and are not recalculated. Verify rates with the relevant agencies
+before each production payroll, as statutory schedules can change. The configured
+references are the [SSS 2025 contribution table](https://www.sss.gov.ph/wp-content/uploads/2024/12/2025-SSS-Contribution-Table-rev.pdf),
+PhilHealth Advisory 2026-0042, Pag-IBIG Circular 460, and the BIR monthly withholding
+tax table effective January 1, 2023.
+
 Loan repayments start after disbursement, are scheduled once per monthly first-pay run,
 and count as paid only when Finance approves payroll. Multiple active loans are allowed,
 and another loan repayment cannot be generated while a prior repayment is awaiting payroll
