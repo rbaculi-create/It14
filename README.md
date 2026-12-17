@@ -27,18 +27,42 @@ npm run build
 ```
 
 Seed accounts are optional. Set both `SUPERADMIN_USERNAME` and `SUPERADMIN_PASSWORD`
-to provision the superadmin. Role accounts can be provisioned with:
+in the private `.env` to provision the superadmin. On a production server, seed only
+that account with:
+
+```sh
+php artisan config:clear
+php artisan db:seed --class=SuperadminSeeder --force
+php artisan config:cache
+```
+
+This command does not create any other role accounts or demo data. Role accounts can
+also be provisioned with:
 
 - `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`
 - `SEED_HR_EMAIL` and `SEED_HR_PASSWORD`
 - `SEED_IT_EMAIL` and `SEED_IT_PASSWORD`
 - `SEED_FINANCE_EMAIL` and `SEED_FINANCE_PASSWORD`
 - `SEED_EMPLOYEE_EMAIL` and `SEED_EMPLOYEE_PASSWORD`
+- `SEED_MANAGER_EMAIL` and `SEED_MANAGER_PASSWORD`
 
 Each optional pair must contain both values and passwords must be at least 8 characters.
-Then run `php artisan migrate --seed`. The seeders also add the default departments,
-positions, deductions, and government contribution brackets. Use strong, unique values
-and never commit `.env` or default credentials.
+Employee and manager accounts also receive linked employee records. Configure their
+department and position using the corresponding `SEED_EMPLOYEE_*` or `SEED_MANAGER_*`
+variables in `.env`; the defaults use Operations/General Staff and HR/HR Manager.
+To provision all configured role accounts on production, first seed the organization
+data, contribution references, and configured accounts, run:
+
+```sh
+php artisan config:clear
+php artisan db:seed --force
+php artisan config:cache
+```
+
+Only accounts with both email and password configured are created or updated. Leave
+the variables for roles you do not need empty. Employee and manager accounts receive
+linked employee records; department and position codes can be configured in `.env`.
+Use strong, unique values and never commit `.env` or default credentials.
 
 Public self-registration is disabled. User accounts must be created by an authorized
 administrator or through the configured seed accounts.

@@ -10,8 +10,8 @@ class SuperadminSeeder extends Seeder
 {
     public function run(): void
     {
-        $username = env('SUPERADMIN_USERNAME');
-        $password = env('SUPERADMIN_PASSWORD');
+        $username = config('accounts.superadmin.username');
+        $password = config('accounts.superadmin.password');
 
         if (!$username && !$password) {
             return;
