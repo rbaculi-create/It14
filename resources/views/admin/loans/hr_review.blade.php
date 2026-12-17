@@ -19,13 +19,13 @@
         <article style="background:#fff;padding:20px;border:1px solid #e2e8f0;border-radius:12px;margin:16px 0;">
             <h3>{{ $loan->employee->name }} — {{ $loan->loan_type === 'cash_advance' ? 'Cash advance' : 'Loan' }} — ₱{{ number_format((float) $loan->requested_amount, 2) }}</h3>
             <p>{{ $loan->employee->department->department_name ?? 'No department' }} · Requested {{ $loan->requested_installments }} semi-monthly installments · Interest-free</p>
-            <form method="POST" action="{{ route('loans.hr.review', $loan) }}" style="display:inline;">
+            <form method="POST" action="{{ route('loans.hr.review', $loan) }}" style="display:inline;" onsubmit="return confirm('Are you sure to proceed?')">
                 @csrf
                 @method('PATCH')
                 <input type="hidden" name="decision" value="approve">
                 <button type="submit">Approve and send to Finance</button>
             </form>
-            <form method="POST" action="{{ route('loans.hr.review', $loan) }}" style="margin-top:12px;">
+            <form method="POST" action="{{ route('loans.hr.review', $loan) }}" style="margin-top:12px;" onsubmit="return confirm('Are you sure to proceed?')">
                 @csrf
                 @method('PATCH')
                 <input type="hidden" name="decision" value="reject">

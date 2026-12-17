@@ -71,7 +71,7 @@
                         </td>
                         <td>
                             @if($appeal->status === 'pending')
-                                <form action="{{ route('attendance.appeals.review', $appeal) }}" method="POST">
+                                <form action="{{ route('attendance.appeals.review', $appeal) }}" method="POST" onsubmit="return confirm('Are you sure to proceed?')">
                                     @csrf
                                     @method('PATCH')
                                     <label>

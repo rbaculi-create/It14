@@ -20,7 +20,7 @@
 
     <section style="background:#fff;padding:20px;border:1px solid #e2e8f0;border-radius:12px;margin:20px 0;">
         <h3>New claim</h3>
-        <form method="POST" action="{{ route('user.allowance_claims.store') }}" enctype="multipart/form-data">
+        <form method="POST" action="{{ route('user.allowance_claims.store') }}" enctype="multipart/form-data" onsubmit="return confirm('Are you sure to proceed?')">
             @csrf
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;">
                 <label>Category

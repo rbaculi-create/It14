@@ -158,7 +158,7 @@
                         </td>
                     @else
                         <td colspan="9" style="text-align: center;">
-                            <form method="POST" action="{{ route('payroll.run', ['employee' => $emp->employee_id, 'from' => $fromVal, 'to' => $toVal]) }}" style="margin: 0; display: inline-block;">
+                            <form method="POST" action="{{ route('payroll.run', ['employee' => $emp->employee_id, 'from' => $fromVal, 'to' => $toVal]) }}" style="margin: 0; display: inline-block;" onsubmit="return confirm('Are you sure to proceed?')">
                                 @csrf
                                 <button type="submit" class="btn-primary" style="padding:.3rem 1rem; font-size:.75rem; border-radius:.375rem; font-weight:600;">
                                     Run Payroll

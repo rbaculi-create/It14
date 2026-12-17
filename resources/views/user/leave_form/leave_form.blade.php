@@ -35,7 +35,7 @@
                     </ul>
                 </div>
             @endif
-            <form action="{{ route('user.leave_form.store') }}" method="POST">
+            <form action="{{ route('user.leave_form.store') }}" method="POST" onsubmit="return confirm('Are you sure to proceed?')">
                 @csrf
 
                 <!-- Employee Information Section -->

@@ -18,7 +18,7 @@
 
     <section style="background:#fff;padding:20px;border:1px solid #e2e8f0;border-radius:12px;margin:20px 0;">
         <h3>New request</h3>
-        <form method="POST" action="{{ route('user.loans.store') }}">
+        <form method="POST" action="{{ route('user.loans.store') }}" onsubmit="return confirm('Are you sure to proceed?')">
             @csrf
             <label>Request type
                 <select name="loan_type" required>

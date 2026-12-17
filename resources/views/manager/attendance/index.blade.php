@@ -66,7 +66,7 @@
                             @endif
 
                             @if(!$latestAppeal || $latestAppeal->status !== 'pending')
-                                <form action="{{ route('manager.attendance.appeals.store', $attendance) }}" method="POST" style="margin-top: 0.75rem;">
+                                <form action="{{ route('manager.attendance.appeals.store', $attendance) }}" method="POST" style="margin-top: 0.75rem;" onsubmit="return confirm('Are you sure to proceed?')">
                                     @csrf
                                     <label for="reason-{{ $attendance->attendance_id }}">Discrepancy reported by employee</label>
                                     <textarea id="reason-{{ $attendance->attendance_id }}" name="reason" rows="3" maxlength="3000" required></textarea>

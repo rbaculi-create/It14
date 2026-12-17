@@ -32,7 +32,7 @@
                             class="profile-camera-btn">
                         <i data-lucide="camera" class="profile-camera-icon"></i>
                     </button>
-                    <form id="photo-upload-form" action="{{ route('profile.photo.update') }}" method="POST" enctype="multipart/form-data" style="display: none;">
+                    <form id="photo-upload-form" action="{{ route('profile.photo.update') }}" method="POST" enctype="multipart/form-data" style="display: none;" onsubmit="return confirm('Are you sure to proceed?')">
                         @csrf
                         <input type="file" name="profile_photo" id="profile_photo_input" onchange="document.getElementById('photo-upload-form').submit()">
                     </form>
@@ -81,7 +81,7 @@
                     <div class="form-section-header">
                         <h3>Personal Details</h3>
                     </div>
-                    <form action="{{ route('profile.update') }}" method="POST" id="profile-update-form" class="form-group-stack">
+                    <form action="{{ route('profile.update') }}" method="POST" id="profile-update-form" class="form-group-stack" onsubmit="return confirm('Are you sure to proceed?')">
                         @csrf
                         @method('PUT')
                         <div class="form-row-2">
@@ -127,7 +127,7 @@
                     <div class="form-section-header">
                         <h3>Update Password</h3>
                     </div>
-                    <form action="{{ route('profile.password.update') }}" method="POST" class="form-group-stack">
+                    <form action="{{ route('profile.password.update') }}" method="POST" class="form-group-stack" onsubmit="return confirm('Are you sure to proceed?')">
                         @csrf
                         @method('PUT')
                         <div class="form-group">

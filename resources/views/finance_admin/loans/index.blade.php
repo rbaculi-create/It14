@@ -21,7 +21,7 @@
             <article style="background:#fff;padding:20px;border:1px solid #e2e8f0;border-radius:12px;margin:16px 0;">
                 <h4>{{ $loan->employee->name }} — {{ $loan->loan_type === 'cash_advance' ? 'Cash advance' : 'Loan' }}</h4>
                 <p>Requested amount: ₱{{ number_format((float) $loan->requested_amount, 2) }} · Requested installments: {{ $loan->requested_installments }} · HR reviewer: {{ $loan->hrReviewer->name ?? '—' }}</p>
-                <form method="POST" action="{{ route('finance_admin.loans.review', $loan) }}">
+                <form method="POST" action="{{ route('finance_admin.loans.review', $loan) }}" onsubmit="return confirm('Are you sure to proceed?')">
                     @csrf
                     @method('PATCH')
                     <input type="hidden" name="decision" value="approve">
@@ -30,7 +30,7 @@
                     </label>
                     <button type="submit">Approve loan</button>
                 </form>
-                <form method="POST" action="{{ route('finance_admin.loans.review', $loan) }}" style="margin-top:12px;">
+                <form method="POST" action="{{ route('finance_admin.loans.review', $loan) }}" style="margin-top:12px;" onsubmit="return confirm('Are you sure to proceed?')">
                     @csrf
                     @method('PATCH')
                     <input type="hidden" name="decision" value="reject">
@@ -52,7 +52,7 @@
             <article style="background:#fff;padding:20px;border:1px solid #e2e8f0;border-radius:12px;margin:16px 0;">
                 <h4>{{ $loan->employee->name }} — {{ $loan->loan_type === 'cash_advance' ? 'Cash advance' : 'Loan' }}</h4>
                 <p>Principal: ₱{{ number_format((float) $loan->requested_amount, 2) }} · Approved installments: {{ $loan->approved_installments }} semi-monthly · Interest-free</p>
-                <form method="POST" action="{{ route('finance_admin.loans.disburse', $loan) }}">
+                <form method="POST" action="{{ route('finance_admin.loans.disburse', $loan) }}" onsubmit="return confirm('Are you sure to proceed?')">
                     @csrf
                     @method('PATCH')
                     <button type="submit">Mark as disbursed</button>

@@ -287,7 +287,7 @@
                                         @endif
 
                                         @if(!$latestAppeal || $latestAppeal->status !== 'pending')
-                                            <form action="{{ route('user.attendance.appeals.store', $att) }}" method="POST" style="margin-top: 0.75rem;">
+                                            <form action="{{ route('user.attendance.appeals.store', $att) }}" method="POST" style="margin-top: 0.75rem;" onsubmit="return confirm('Are you sure to proceed?')">
                                                 @csrf
                                                 <label for="appeal-reason-{{ $att->attendance_id }}">Explain the discrepancy</label>
                                                 <textarea id="appeal-reason-{{ $att->attendance_id }}" name="reason" rows="3" maxlength="3000" required></textarea>

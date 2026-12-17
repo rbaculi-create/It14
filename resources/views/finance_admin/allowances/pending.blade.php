@@ -51,6 +51,7 @@
 
 @section('content')
 <div class="claims-page">
+    <x-alert />
 
     <div class="page-header">
         <div>
@@ -95,12 +96,12 @@
                         <td>{{ $claim->description }}</td>
                         <td><a href="{{ route('allowance_claims.receipt', $claim) }}">Download</a></td>
                         <td>
-                            <form method="POST" action="{{ route('finance_admin.allowances.review', $claim) }}">
+                            <form method="POST" action="{{ route('finance_admin.allowances.review', $claim) }}" onsubmit="return confirm('Are you sure to proceed?')">
                                 @csrf
                                 @method('PATCH')
                                 <button name="decision" value="approve" type="submit">Approve</button>
                             </form>
-                            <form method="POST" action="{{ route('finance_admin.allowances.review', $claim) }}" style="margin-top:8px;">
+                            <form method="POST" action="{{ route('finance_admin.allowances.review', $claim) }}" style="margin-top:8px;" onsubmit="return confirm('Are you sure to proceed?')">
                                 @csrf
                                 @method('PATCH')
                                 <input type="hidden" name="decision" value="reject">

@@ -45,7 +45,7 @@
                     <div style="padding: 0.45rem 0.8rem; border-radius: 999px; background: #eff6ff; color: #2563eb; font-weight: 700; font-size: 0.8rem;">ERP Access</div>
                 </div>
 
-                <form action="{{ route('superadmin.Administrator.store') }}" method="POST">
+                <form action="{{ route('superadmin.Administrator.store') }}" method="POST" onsubmit="return confirm('Are you sure to proceed?')">
                     @csrf
                     <div class="superadmin-administrator-form-grid">
                         <div class="superadmin-administrator-name-grid">

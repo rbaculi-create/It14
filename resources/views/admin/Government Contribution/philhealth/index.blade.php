@@ -86,7 +86,7 @@
             <h3 class="modal-title">Add PhilHealth Bracket</h3>
             <button class="btn-close" onclick="closeModal()"><i data-lucide="x"></i></button>
         </div>
-        <form class="modal-form" action="{{ route('philhealth.store') }}" method="POST">
+        <form class="modal-form" action="{{ route('philhealth.store') }}" method="POST" onsubmit="return confirm('Are you sure to proceed?')">
             @csrf
             <div class="form-row">
                 <div class="form-group">
@@ -117,7 +117,7 @@
             <h3 class="modal-title">Edit PhilHealth Bracket</h3>
             <button class="btn-close" onclick="closeEditModal()"><i data-lucide="x"></i></button>
         </div>
-        <form class="modal-form" id="editForm" method="POST">
+        <form class="modal-form" id="editForm" method="POST" onsubmit="return confirm('Are you sure to proceed?')">
             @csrf @method('PUT')
             <div class="form-row">
                 <div class="form-group">

@@ -439,11 +439,11 @@
 
             <div class="form-body">
                 @if(isset($user))
-                    <form id="user-form" method="POST" action="{{ route('it_admin.users.update', $user->id) }}">
+                    <form id="user-form" method="POST" action="{{ route('it_admin.users.update', $user->id) }}" onsubmit="return confirm('Are you sure to proceed?')">
                         @csrf
                         @method('PUT')
                 @else
-                    <form id="user-form" method="POST" action="{{ route('it_admin.users.store') }}">
+                    <form id="user-form" method="POST" action="{{ route('it_admin.users.store') }}" onsubmit="return confirm('Are you sure to proceed?')">
                         @csrf
                 @endif
 

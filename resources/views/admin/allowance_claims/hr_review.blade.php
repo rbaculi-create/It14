@@ -22,13 +22,13 @@
             <p>{{ $claim->claim_date->format('M d, Y') }} · {{ $claim->employee->department->department_name ?? 'No department' }}</p>
             <p>{{ $claim->description }}</p>
             <p><a href="{{ route('allowance_claims.receipt', $claim) }}">Download receipt</a></p>
-            <form method="POST" action="{{ route('allowance_claims.hr.review', $claim) }}" style="display:inline;">
+            <form method="POST" action="{{ route('allowance_claims.hr.review', $claim) }}" style="display:inline;" onsubmit="return confirm('Are you sure to proceed?')">
                 @csrf
                 @method('PATCH')
                 <input type="hidden" name="decision" value="approve">
                 <button type="submit">Approve and send to Finance</button>
             </form>
-            <form method="POST" action="{{ route('allowance_claims.hr.review', $claim) }}" style="margin-top:12px;">
+            <form method="POST" action="{{ route('allowance_claims.hr.review', $claim) }}" style="margin-top:12px;" onsubmit="return confirm('Are you sure to proceed?')">
                 @csrf
                 @method('PATCH')
                 <input type="hidden" name="decision" value="reject">
